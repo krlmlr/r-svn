@@ -54,9 +54,11 @@ Rscript $s/scan.R
 
 The scripts in this directory were reconstructed after the research from the code that was run on 2026-10-14.
 On 2026-12-20, the original code and the reconstructed scripts were both run on the same inputs:
-that day's CRAN metadata, and the same handful of packages for `fetch.sh` and `scan.R`.
+that day's CRAN metadata, and the same 12 packages for `fetch.sh` and `scan.R`
+(the first three selected at each depth, plus zoo, sandwich and biglm).
 These outputs came out byte-identical:
 `depth.rds`, `depth1.txt` to `depth3.txt`, the `*_ranked.tsv` and `*_meta.tsv` files, `selected.tsv` and `candidates.tsv`.
+`cran_db.rds`, a copy of CRAN's package database, was not compared.
 The comparison itself was not kept.
 The numbers below are from the original run, which used R 4.5.3.
 

@@ -71,6 +71,7 @@ These are chunkable today, given parameters fixed in advance.
 - Tables and everything that only reads a table:
   `table()`, `xtabs()`, `ftable()`, then `chisq.test()`, `fisher.test()`, `mantelhaen.test()`, `mcnemar.test()`,
   `MASS::loglm()`/`corresp()` on tables, `mosaicplot()`, `assocplot()`, `fourfoldplot()`.
+  `MASS::loglm()` on a data frame with repeated cells and an offset is `D`.
   Simulated p-values in `chisq.test()`/`fisher.test()` draw from the margins only, so they are `I`, not `R` (verified).
   Merging chunk tables needs a level-aligning merge:
   adding two `xtabs` results with `+` silently puts counts under the wrong level (verified).
@@ -128,7 +129,7 @@ Kendall's tau, `density()` and `smooth.spline()` with default bandwidth/toleranc
 `loess()`, `lowess()`, `supsmu()`, `ppr()`, `cmdscale()`, `cluster::diana()` and `fanny()`,
 `rpart()` tree growing (`R` with the default cross-validation, whose folds go by row position), `MASS::rlm()` (MAD scale),
 `sammon()`, `spatial::surf.gls()` and `variogram()`.
-`hclust()` and `isoMDS()` are holistic too, but `D` when dissimilarities tie.
+`hclust()` and `MASS::isoMDS()` are holistic too, but `D` when dissimilarities tie.
 Also holistic, but with output that follows the input:
 `dist()` and `cluster::daisy()` are row-aligned (`E`),
 and `boxplot.stats()` (outliers in input order), `cluster::pam()` (ties go by row index) and the stable sorts `order()`/`sort_by()` are `S`.
@@ -204,7 +205,7 @@ Each of these was confirmed by permuting rows with a fixed seed, except where ma
     so `c(INT_MAX, 1L, -1L)` gives `NA` but `c(INT_MAX, -1L, 1L)` gives `INT_MAX` (see `bugs.R`).
     The `NA` on overflow is documented in `?rowsum`, but whether a partial sum overflows depends on row order.
     `sum()` and `colSums()` avoid it.
-    `sum()` accumulates in a 64-bit integer (summary.c:52) and returns a double only when the total leaves the int range.
+    `sum()` accumulates in a 64-bit integer (summary.c:52) and returns a double only when the running total leaves the int range.
   - `max.col()` breaks ties at random per row (default), `unstack()` pairs the i-th occurrence of each group,
     `cumsum()` and friends hide inside `Math.data.frame`.
   - `merge()` emits rows within a key in an unstable Shell-sort order, and with several `by` columns sorts on pasted strings (10 < 2 < 9).

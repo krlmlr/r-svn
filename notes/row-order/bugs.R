@@ -18,9 +18,9 @@
 # while the order with the last two rows swapped never overflows
 # and gives 2147483647.
 # `sum()` and `colSums()` avoid this.
-# `sum()` accumulates integers in a 64-bit integer (`isum()` in
-# src/main/summary.c) and returns a double only when the total leaves the
-# int range.
+# `sum()` accumulates integers in a 64-bit integer
+# (`isum()` in src/main/summary.c)
+# and returns a double only when the running total leaves the int range.
 x <- c(.Machine$integer.max, 1L, -1L)
 g <- c(1, 1, 1)
 rowsum(x, g)

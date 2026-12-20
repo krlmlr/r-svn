@@ -172,7 +172,7 @@ It matters for reproducibility, because a fixed seed no longer reproduces a resu
   so `c(INT_MAX, 1L, -1L)` gives `NA` and `c(INT_MAX, -1L, 1L)` gives `INT_MAX` (see `bugs.R`).
   The `NA` on overflow is documented in `?rowsum`, so this is an order dependence rather than a bug.
   `sum()` and `colSums()` avoid it.
-  `sum()` accumulates in a 64-bit integer (summary.c:52) and returns a double only when the total leaves the int range.
+  `sum()` accumulates in a 64-bit integer (summary.c:52) and returns a double only when the running total leaves the int range.
 - Floating-point summation order: every "invariant" fit agrees only to `all.equal()`, not bitwise.
   `survival::concordance()` detects ties by exact equality,
   and identical rows can get linear predictors one ulp apart depending on their position.
