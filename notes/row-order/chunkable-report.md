@@ -24,11 +24,11 @@ Every function got two codes.
   - `P` several passes, each `M`/`A`/`K` (IRLS, Newton, EM, Lloyd; or a pre-pass that fixes levels, ranges, knots).
   - `H` holistic: order-free, but needs all rows at once (exact quantiles, ranks, distances, neighbors, tree growing).
 
-Of the 1,223 entries, 6 carry no class, and 13 carry an order class but no chunk class.
+Of the 1,223 entries, 5 carry no class, and 13 carry an order class but no chunk class.
 About 115 name a second order class for some arguments or outputs (such as `I` with `keyby=` and `S` with `by=`).
 The counts below assign each entry to the first letter after `ORDER=` and the first letter after `CHUNK=`.
 The most common combinations are `I`/`P` (228), `E`/`M` (195), `I`/`K` (163), `I`/`H` (142) and `I`/`A` (128).
-Of the 1,217 entries with an order class, 55% are `I`, 21% `E`, 6% `S`, 9% `R` and 9% `D`.
+Of the 1,218 entries with an order class, 55% are `I`, 21% `E`, 6% `S`, 9% `R` and 9% `D`.
 The subagents were asked to report `D` only for functions that look order-free,
 so most of the `D` entries are traps rather than time-series code.
 
@@ -62,7 +62,7 @@ These are chunkable today, given parameters fixed in advance.
   feed `princomp` a `cov.wt(..., method = "ML")` list to reproduce `sdev`.
 - `t.test()`, `var.test()`, `prop.test()`, `binom.test()`, `poisson.test()`, `prop.trend.test()`.
 - `MASS::lm.ridge()`, `boot::corr()`, `nnet::nnetHess()`, `Matrix::crossprod()` of a sparse model matrix,
-  `grDevices::chull()` (hull of union = hull of hulls), `extendrange()`, `nclass.Sturges()`.
+  `grDevices::chull()` (hull of union = hull of hulls; `S`: it returns row indices), `extendrange()`, `nclass.Sturges()`.
 - Binned smoothers with a fixed grid: `KernSmooth` linear binning is exactly additive (verified),
   and `locpoly(binned = TRUE)` and `bkfe(binned = TRUE)` already accept pre-binned counts, but `linbin`/`rlbin` are not exported.
 
@@ -74,8 +74,8 @@ These are chunkable today, given parameters fixed in advance.
   Simulated p-values in `chisq.test()`/`fisher.test()` draw from the margins only, so they are `I`, not `R` (verified).
   Merging chunk tables needs a level-aligning merge:
   adding two `xtabs` results with `+` silently puts counts under the wrong level (verified).
-- Grouped reductions with a decomposable `FUN`: `rowsum()`, `tapply()`, `by()`, `aggregate()`, `ave()` (two passes),
-  `split()` as the partition step.
+- Grouped reductions with a decomposable `FUN`: `rowsum()`, `tapply()`, `by()`, `aggregate()`,
+  `ave()` (two passes; `E`: its output is row-aligned), `split()` as the partition step (`S`: rows keep input order within a group).
   R cannot infer decomposability from a closure, so a chunked API needs `FUN` as a (map, combine, finalize) triple.
 - Rank tests over (distinct value × group) frequency tables:
   `wilcox.test()`, `kruskal.test()`, `ansari.test()`, `mood.test()`, two-sample `ks.test()`, `fligner.test()`, Spearman `cor()`,
@@ -83,7 +83,8 @@ These are chunkable today, given parameters fixed in advance.
   This is exact, and it turns `H` into `K` whenever the number of distinct values is bounded;
   `mood.test()` already works this way under ties.
   Also `bartlett.test()`, `oneway.test()`, `friedman.test()`, `TukeyHSD()` and `ecdf()`.
-  `unique.data.frame()` needs the same keyed state, but it is `S`: the same set of rows, in first-appearance order.
+  `unique.data.frame()` needs a keyed state, a hash set of the rows seen so far,
+  but it is `S`: the same set of rows, in first-appearance order.
 - Keyed by unique `x`: `isoreg()`, `approx(ties = mean)`, `sortedXyData()` and the self-start models, `smooth.spline()` after a pre-pass,
   `xyTable()`/`sunflowerplot()`.
 - Keyed by group: `MASS::lda()`/`qda()` (count, sum and cross-product per class),
@@ -103,8 +104,9 @@ These are chunkable today, given parameters fixed in advance.
   `utils::type.convert()` (a 4-bit "can still be logical/integer/double/complex" mask per column, ANDed across chunks),
   `hist()` (n and range, then counts on fixed breaks), `density()` with numeric `bw` (range, then additive binning), `MASS::kde2d()`,
   `KernSmooth::bkde()`/`bkde2D()`.
+  `factor()`, `interaction()`, `cut()`, `data.matrix()` and `scale()` return row-aligned output (`E`) from an order-free pre-pass.
 - Iterative fitters, one `A` pass per iteration:
-  `glm()` and its `anova`/`step`/`profile`/`confint`, `nls()`, `kmeans(algorithm = "Lloyd")`,
+  `glm()` and its `anova`/`step`/`profile`/`confint`, `nls()`, `kmeans(algorithm = "Lloyd")` (`R` unless the starting centers are given),
   `MASS::glm.nb()`, `polr()`, `fitdistr()`, `boxcox()`, `cov.trob()`, `rlm(scale.est = "Huber")`,
   `nnet::multinom()` (`summ = 2/3` already compresses rows to unique patterns), `nnet()`,
   `survival::survreg()`, `class::batchSOM()` (`R`: the default `init` samples rows, and ties break at random), `spatial::surf.ls()`,
@@ -113,20 +115,23 @@ These are chunkable today, given parameters fixed in advance.
   `survival::coxph()` (per unique time S0, S1, S2, then reverse cumulative sums; `coxfit6_iter` already accumulates exactly this),
   `nlme::gls()` with `varFunc`, `nlme::nlme()`/`gnls()`, `mgcv::gam()` (PIRLS after a basis pre-pass).
 - Already chunk-capable: `mgcv::bam(chunk.size =)`, `mgcv::bam.update()` (exact appending for Gaussian additive models),
-  `mgcv::predict.gam(block.size =)`.
+  `mgcv::predict.gam(block.size =)` (row-aligned, `E`).
+  With the default `discrete = FALSE` and n > `chunk.size`, `bam()` is `R`: it builds the basis on a subsample chosen by row position.
   The best mgcv target is `bam(discrete = TRUE)`: its discretization and each PIRLS step need bounded state,
   and only the in-memory model frame and n-length index vectors keep it from being fully out-of-core.
 
 ### Holistic (`I`/`H`)
 
-These are order-free but need all rows: `quantile()`, `median()`, `mad()`, `IQR()`, `fivenum()`, `boxplot.stats()`,
+These are order-free but need all rows: `quantile()`, `median()`, `mad()`, `IQR()`, `fivenum()`,
 the quartiles in `summary.data.frame()`,
 Kendall's tau, `density()` and `smooth.spline()` with default bandwidth/tolerance (they call `IQR`), `shapiro.test()`,
-`loess()`, `lowess()`, `supsmu()`, `ppr()`, `dist()`, `hclust()`, `cmdscale()`, `cluster::diana()` and `fanny()`,
-`rpart()` tree growing, `MASS::rlm()` (MAD scale), `isoMDS()`, `sammon()`, `spatial::surf.gls()` and `variogram()`.
+`loess()`, `lowess()`, `supsmu()`, `ppr()`, `cmdscale()`, `cluster::diana()` and `fanny()`,
+`rpart()` tree growing (`R` with the default cross-validation, whose folds go by row position), `MASS::rlm()` (MAD scale),
+`sammon()`, `spatial::surf.gls()` and `variogram()`.
+`hclust()` and `isoMDS()` are holistic too, but `D` when dissimilarities tie.
 Also holistic, but with output that follows the input:
-`cluster::daisy()` is row-aligned (`E`),
-and `cluster::pam()` (ties go by row index) and the stable sorts `order()`/`sort_by()` are `S`.
+`dist()` and `cluster::daisy()` are row-aligned (`E`),
+and `boxplot.stats()` (outliers in input order), `cluster::pam()` (ties go by row index) and the stable sorts `order()`/`sort_by()` are `S`.
 The escape hatches are value-count tables when distinct values are few (exact),
 quantile sketches (approximate; boxplot can then be drawn with the existing `bxp()` and `panel.bwplot(stats =)` hooks),
 and chunking over prediction rows only.
@@ -198,7 +203,8 @@ Each of these was confirmed by permuting rows with a fixed seed, except where ma
   - `rowsum()` on integer columns: a partial sum that overflows becomes a sticky `NA` (unique.c:2035, :2109),
     so `c(INT_MAX, 1L, -1L)` gives `NA` but `c(INT_MAX, -1L, 1L)` gives `INT_MAX` (see `bugs.R`).
     The `NA` on overflow is documented in `?rowsum`, but whether a partial sum overflows depends on row order.
-    `sum()`, which switches to a double accumulator, and `colSums()` avoid it.
+    `sum()` and `colSums()` avoid it.
+    `sum()` accumulates in a 64-bit integer (summary.c:52) and returns a double only when the total leaves the int range.
   - `max.col()` breaks ties at random per row (default), `unstack()` pairs the i-th occurrence of each group,
     `cumsum()` and friends hide inside `Math.data.frame`.
   - `merge()` emits rows within a key in an unstable Shell-sort order, and with several `by` columns sorts on pasted strings (10 < 2 < 9).
@@ -320,7 +326,8 @@ These are outside the question, but each one is reproducible.
   that take a data-like argument together with `model.frame`/`terms`/`as.data.frame` use,
   are `*.data.frame`/`*.formula` methods, or coerce an `x` argument from a data frame.
   An S3 method counted as exported only when registered under its default `generic.class` name;
-  methods registered under an explicit name, and delayed registrations, were missed unless also exported by name (`scripts/README.md`).
+  methods registered under an explicit name, and delayed registrations,
+  were missed unless also exported by name or by pattern (`scripts/README.md`).
   That gave 2,977 candidates in 424 packages; S4 methods and compiled code are invisible to it,
   so the subagents also skimmed packages with no candidates.
 - **Classification.**

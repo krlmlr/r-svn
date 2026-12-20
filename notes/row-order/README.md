@@ -13,7 +13,7 @@ They record which of these functions ignore row order, which could consume their
 - `bugs.R`: reproducers for nine bugs and one documented order dependence found along the way, with the observed output.
 
 Depth 0 is base plus recommended; a depth-k CRAN package's hard dependencies all have depth below k.
-CRAN coverage is 1,038 of the about 9,400 depth-1–3 packages:
+CRAN coverage is 1,038 of about 9,400 depth-1–3 packages:
 those with at least 10 reverse dependencies (Depends, Imports, LinkingTo, Suggests),
 plus those with at least 5 whose title or description matched statistics or data-frame keywords (`scripts/select.R`).
 Claims marked "verified" were checked by running the function on a data frame and on a row-permuted copy with a fixed seed.

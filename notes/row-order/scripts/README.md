@@ -53,7 +53,11 @@ Rscript $s/scan.R
 ## Results of the run on 2026-10-14
 
 The scripts in this directory were reconstructed after the research from the code that was run on 2026-10-14.
-On the same inputs, the reconstructed scripts give byte-identical outputs to that code.
+On 2026-12-20, the original code and the reconstructed scripts were both run on the same inputs:
+that day's CRAN metadata, and the same handful of packages for `fetch.sh` and `scan.R`.
+These outputs came out byte-identical:
+`depth.rds`, `depth1.txt` to `depth3.txt`, the `*_ranked.tsv` and `*_meta.tsv` files, `selected.tsv` and `candidates.tsv`.
+The comparison itself was not kept.
 The numbers below are from the original run, which used R 4.5.3.
 
 - Packages by depth: 4,637 at depth 1, 2,694 at depth 2, and 2,091 at depth 3.

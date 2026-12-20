@@ -165,9 +165,9 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 ## Bugs and partial sequence checks found
 
 - `eha::join.spells` (depth 1) sorts `dat` by (id, enter, exit) but passes the covariates and the id codes to Fortran in the original row order (join.spells.R:45-61).
-  On unsorted input the output is scrambled: in t_eha.R two subjects' spells come back labeled with the wrong ids and covariates.
+  On unsorted input the output is scrambled: two subjects' spells come back labeled with the wrong ids and covariates (t_eha.R).
 - `bsts::bsts(timestamps = )` (depth 3) classes timestamps as "trivial" when `NoDuplicates()` and `NoGaps()` hold, and `NoGaps()` sorts before checking (format.timestamps.R:111-127, 145), so a permuted but complete daily series is treated as regular and the stamps are ignored.
-  In t_bsts2.R the posterior state path then tracks y in permuted row order (r = 0.72) instead of time order (r = −0.36).
+  In a check (t_bsts2.R), the posterior state path then tracks y in permuted row order (r = 0.72) instead of time order (r = −0.36).
 - `geosphere::perimeter` (depth 2), matrix and data.frame methods, computes the geodesic legs between consecutive vertices, with no closing edge, and then returns `sum(abs(x))` of the coordinates (perimeter.R:66-68): 4 for a 1° square at the equator, where a corrected function would return about 333.2 km for the three legs it computes, or about 443.8 km if it closes the ring.
   It is order-free only because of this bug.
 - `sandwich::vcovPC` (depth 2) ignores `order.by` except to test balance (vcovPC.R:90-106); rows must be sorted cluster-major (t_vcovpc.R).

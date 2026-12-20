@@ -3,10 +3,9 @@
 Merged from the subagents' findings files; classes are defined in the report's legend.
 Each part starts with the subagent's own scope and verification notes.
 
-<!-- source: findings/base_utils.md -->
 ## Part: Findings: base, utils (and methods, tools)
 
-Sources read in the R-devel sources of this repository at `src/library/{base,utils}/R` and the C code they call
+Sources read: the R-devel sources in this repository at `src/library/{base,utils}/R` and the C code they call
 (`src/main/{unique,util,summary,array}.c`, `src/appl/maxcol.c`, `src/library/utils/src/io.c`).
 Claims marked "verified" were checked with R 4.5.3 by permuting rows with a fixed seed (`df[sample(nrow(df)), ]`)
 or by comparing a chunk against the whole frame.
@@ -65,7 +64,6 @@ Each finding is one line so the files can be merged mechanically.
 - no user-facing function in `methods` or `tools` consumes data-frame rows (`methods` only defines the S4 class and wrappers that forward `$<-`, `[<-` and `[[<-` to the S3 methods, BasicClasses.R:296-327; `tools` uses data frames internally for package metadata), so there is nothing to report.
 - **verdict**: none.
 
-<!-- source: findings/stats_models.md -->
 ## Part: stats, part A: model fitting, model plumbing, multivariate methods
 
 Scope: R-devel sources under `src/library/stats/R` (plus `../src` C/Fortran and `splines/R/splines.R`), R 4.5.3 for runtime checks.
@@ -123,7 +121,6 @@ File references are relative to `src/library/stats/R` unless prefixed.
 - `splines::ns`, `splines::bs` (with `df =`, inside formulas), `splines::makepredictcall.ns`, `splines::makepredictcall.bs` — ORDER=I; CHUNK=P; state: pre-pass `Boundary.knots = range(x)` (A) and interior knots = `quantile(x[!outside], …)` (splines/R/splines.R:41-45, 133-137); notes: exact quantiles are H, and a sketch changes the basis, so the result is not exact. After the knots are frozen by `makepredictcall.ns`/`bs` (splines.R:216, 227), basis evaluation is M. With explicit `knots` and `Boundary.knots` it is M from the start.
 - **verdict**: the knot pre-pass is the only global step. Declaring knots up front (or accepting sketch quantiles) turns `ns`/`bs` into pure M for any chunked `lm`/`glm`.
 
-<!-- source: findings/stats_tests.md -->
 ## Part: stats, part B: tests, contingency tables, aggregation, reshaping, univariate summaries, density
 
 Sources: `src/library/stats/R/*.R`; a `file:line` without a directory refers to that folder, `src/…` to `src/library/stats/src`.
@@ -201,7 +198,6 @@ Cross-cutting results:
   Already chunk-capable: `free1way()` (R-devel), which reduces every input to an `xtabs()` and works entirely on it; it accepts a pre-summed table today (verified equal). All table-accepting tests accept pre-aggregated counts.
   Traps: positional pairing in `pairwise.t.test()`/`pairwise.wilcox.test()` with `paired = TRUE` (`D`); `reshape(direction = "wide")` (first-appearance columns, first-match duplicates); `aggregate()`'s first-occurrence key for numerically colliding groups; and the `quade.test()` NA-block bug.
 
-<!-- source: findings/graphics_lattice.md -->
 ## Part: Findings: graphics, grDevices, grid, lattice
 
 Scope: R 4.5.3 sources under `src/library/{graphics,grDevices,grid}/R` (plus `graphics/src/plot.c`, `graphics/src/stem.c`)
@@ -299,7 +295,6 @@ A "max delta <= 0.008" pixel difference means anti-aliasing rounding only, so it
 - `lattice::oneway` — ORDER=E (fitted/residuals) / I (location, spread); CHUNK=P; state: pass 1 per-level `sum`, `sum^2`, `n` (K) for the default `mean`/`sd`; pass 2 per-row residuals (M); notes: `tapply` (miscellaneous.R:101-106); a median location would be `H`.
 - **verdict**: most valuable are `histogram` (2-pass `A`/`K`, the prepanel/panel split already mirrors the passes), `bwplot` (plug a sketch into the existing `panel.bwplot(stats =)` hook) and `xyplot`-family drawing (ranges per packet, then `trellis.focus()` + `panel.points()` per chunk, which already works today). Trellis objects otherwise hold all rows. Order traps to fix or document: `parallelplot` positional color recycling, `levelplot(region.type = "contour")` grid-order assumption, last-row-wins for duplicated cells in `levelplot`/`contourplot`/`wireframe`, `aspect = "xy"` banking with tied x, and `densityplot`'s default jittered points (`R`).
 
-<!-- source: findings/rec_mass_etc.md -->
 ## Part: Findings: MASS, nnet, class, boot, spatial, KernSmooth
 
 Scope: the R code of the recommended packages MASS 7.3-65, nnet 7.3-20, class 7.3-23, boot 1.3-32, spatial 7.3-18 and KernSmooth 2.23-26.
@@ -412,7 +407,6 @@ Cross-cutting observations:
 - `KernSmooth::dpik`, `KernSmooth::dpih` — ORDER=I; CHUNK=H; state: with `scalest = "stdev"`, pass 1 is min, max, mean and var and pass 2 is `linbin` counts (`P`); notes: the default `scalest = "minim"` uses `quantile(x, 3/4) - quantile(x, 1/4)` (`all.R:333,428`), which is `H` (sketch escape). Binning standardized `sx` onto the standardized grid gives the same counts as binning x, so no extra pass is needed. `dpik` bins x twice and discards the first result (`all.R:420-421` versus `437-438`). Quirk: `linbin.f` has no `X == b` guard, unlike `rlbin.f:37`, so with the default `range.x = range(x)` the maximum point is silently dropped (verified: 271 of 272 counts on faithful). Chunked binning on the same grid reproduces this exactly. Verified invariant.
 - `KernSmooth::dpill` — ORDER=D; CHUNK=H; state: none; notes: it sorts (x, y) with a stable `sort.list` and trims by rank (`all.R:495-502`), then `blkest`/`cpblock` fit polynomials on equal-count blocks of the sorted data (`blkest.f:27`). With tied x at a trim or block boundary, which y lands in which block follows input order. Verified: x rounded to 0.1 changes the result under permutation, while jittered x is invariant. The escape is approximate: a quantile sketch for the trim limits and block boundaries, then `rlbin` (`A`).
 
-<!-- source: findings/rec_survival_etc.md -->
 ## Part: Recommended packages: survival, rpart, cluster, foreign, Matrix (codetools)
 
 Installed versions checked: survival 3.8.6, rpart 4.1.24, cluster 2.1.8.2, foreign 0.8.91, Matrix 1.7.4, codetools 0.2.20 (R 4.5.3).
@@ -503,7 +497,6 @@ A chunked rewrite must compute such scores per row deterministically or compare 
 
 - **verdict**: no data-frame consumers (exports are code walkers such as `checkUsage`, `findGlobals`, `walkCode`); nothing to catalog.
 
-<!-- source: findings/rec_nlme_mgcv.md -->
 ## Part: Findings: recommended packages nlme and mgcv
 
 Sources: the `R/` sources of the installed nlme and mgcv; `file:line` citations refer to those files.
@@ -549,7 +542,6 @@ The verification scripts were run during the research but were not kept.
 
 - **verdict**: already chunk-capable: `bam(chunk.size = , cluster = , use.chol = )` (a chunked QR or X'X build), `bam.update()` (exact appending of rows for Gaussian additive models), `predict.gam(block.size = )` and `predict.bam(block.size = , cluster = )`. The most valuable target is `bam(discrete = TRUE)`, which is order-invariant (verified). Its discretization pre-pass has bounded state: range plus at most m distinct values per margin. Each PIRLS step is a bounded A pass (`XWXd`). Only the in-memory model frame and the n-length index, y and w vectors keep it from being fully out-of-core. The second target is Gaussian non-discrete `bam` plus `bam.update()`: a single exact A pass. It first needs its `mini.mf()` positional subsample (R trap, bam.r:393-395) replaced by a pre-pass that is invariant to row order. The traps: `predict.bam` on discrete fits re-discretizes `newdata` against the batch's own range, so it is not row-local; `k.check` is R and H.
 
-<!-- source: findings/cran_depth1_a.md -->
 ## Part: CRAN depth 1, batch A (ada .. KFAS)
 
 Source paths are relative to `src/<pkg>/`.
@@ -793,7 +785,6 @@ Where behavior lives in C/Fortran that was not extracted, the line says so and t
 ### Skipped
 Plumbing, plotting or ordered-by-design only: jsonlite, cli, DBI, digest (hash of the data frame, order-sensitive by design), colorspace, gmp, git2r, fansi, compare, common (`sort.data.frame` H/S, `changed` D), HSAUR2, HSAUR3, enrichwith, binom, beeswarm, deldir (Delaunay H; `duplicatedxy` D), Bolstad2 (`thin` D), KFAS (state-space time series), deSolve (ODE output), gtools (`running` D, `mixedorder` H), inflection (ordered curve data).
 
-<!-- source: findings/cran_depth1_b.md -->
 ## Part: CRAN depth 1, batch B (kyotil .. zoo)
 
 Scope: the 456 candidates of depth-1 batch B (~100 packages), plus a few packages without candidates in the same alphabetical range.
@@ -1268,13 +1259,12 @@ Empirical permutation checks (fixed seed, rows permuted, `all.equal()`), run wit
 Candidates all plumbing (print/format/coercion/getters/plotting/interactive) or not data-frame consumers:
 `NLP`, `PhysicalActivity` (accelerometer time series), `plotfunctions`, `rlang`, `remotes`, `parallelly`, `permute`, `popbio`, `praznik`, `relimp`, `rje`, `rmutil`, `rootSolve`, `rpanel`, `rpart.plot` (rules from a fitted tree), `rrapply`, `sets`, `spatstat.utils`, `textutils` (cell-wise `toHTML`/`toLatex` writers, M), `TeachingDemos`, `tinyplot`, `universals`, `varhandle`, `variables`, `wavelets` (DWT/MODWT, time series D), `whitebox`, `xfun` (`md_table`, M with a width pre-pass), `xmlparsedata`, `zeallot`, `mvtnorm` (`simulate.mvnorm` generates data), `nleqslv`, `microbenchmark`, `multcompView`, `modeltools` (model-frame plumbing), `sfsmisc`, `salso` (posterior clustering samples), `ThreeWay` (`CP`/`T3` are interactive, with 33/48 `scan`/`readline` prompts), `zipfR` (inputs are already frequency spectra), `ncf`, `pbapply` (`pbby` is `by()` with a progress bar), `pamr` (`pamr.batchadjust` adjusts genes, not data-frame rows).
 
-<!-- source: findings/cran_depth2_a.md -->
 ## Part: Findings: CRAN depth 2, batch A (actuar .. lm.beta)
 
 Sources read from the CRAN source tarballs that `scripts/fetch.sh` extracts to `src/<pkg>/R` (R code only).
 Where behavior lives in compiled code (libsvm, collapse C kernels, DuckDB, lavaan's few C helpers),
 the claim is reasoned from the R wrapper and the Rd files and says so.
-Claims marked "verified" were checked with the current CRAN binaries on R 4.5.3,
+Claims marked "verified" were checked with the CRAN binaries of 2026-10 on R 4.5.3,
 by permuting rows with a fixed seed and comparing with `all.equal()`, or by a minimal reproducer.
 The verification scripts were run during the research but were not kept.
 Each finding is one line so the files can be merged mechanically.
@@ -1564,12 +1554,11 @@ Each finding is one line so the files can be merged mechanically.
 
 future, lgr, litedown, lazyeval, formula.tools, gsubfn, gWidgets2, bit64, distributions3, isotone, bio3d, lm.beta, jmvcore, behavr, cppRouting, JADE (input is an array of matrices), Exact (input is a 2 × 2 table) — candidates were printing, coercion, formula utilities, metadata getters or not row-wise data consumers; also the plumbing members of otherwise listed packages (lavaan `modindices`/`standardizedSolution`/`lavParameterEstimates`/`parTable`/`lavResiduals`/`lavTestScore`/`lavEffects`/`lav_pt_from_lm`/`lavTablesFitCp`, emmeans `contrast`/`summary`/`test`/`coef`/`mvcontrast`/`hpd.summary`/`as.data.frame.*`, gamlss `AIC`/`GAIC*`/`plot`/`term.plot`/`par.plot`/`plotDF`/`plotLambda`, collapse `qDF`/`qDT`/`qTBL`/`namlab`/`to_plm`/`reindex`/`[.indexed_frame`/`as.data.frame.qsu`/`as.data.frame.descr`, datawizard `data_peek`/`data_seek`/`data_rename`/`data_extract`/`data_group`/`reshape_ci`/`format.*`/`as.table.*`, ff `[.ffdf`/`matprint`, actuar `[.grouped.data`, agricolae `table.freq`/`summary.graph.freq`, e1071 `boxplot.bclust`/`plot.svm`, flexmix `plotEll`/`as.data.frame.simple_triplet_matrix`, ape `anova.ace`/`BOTHlabels`/`varCompPhylip`, coxme `anova.coxme*`, gnm `anova.gnm`/`add1.gnm`/`drop1.gnm`, bbmle `as.data.frame.*`, GLMMadaptive `print.*`, circular `plot.circular`/`points.circular`/`rose.diag`/`summary.circular`/`print.density.circular`/`circular`/`as.data.frame.circular`).
 
-<!-- source: findings/cran_depth2_b.md -->
 ## Part: Findings: CRAN depth 2, batch B (lmtest .. zCompositions)
 
 Sources read from the CRAN source tarballs that `scripts/fetch.sh` extracts to `src/<pkg>/R` (R code only).
 Where behavior lives in compiled code, the claim is reasoned from the R wrapper and the Rd files and says so.
-Claims marked "verified" were checked with the current CRAN binaries on R 4.5.3
+Claims marked "verified" were checked with the CRAN binaries of 2026-10 on R 4.5.3
 by permuting rows with a fixed seed and comparing with `all.equal()`.
 The verification scripts were run during the research but were not kept.
 Each finding is one line so the files can be merged mechanically.
@@ -1916,7 +1905,6 @@ fitdistrplus, energy, bigmemory and LaF fall in batch A's alphabetical range and
 
 units, rjags, runjags, pander, rlist, timeSeries, openxlsx2, mitools, VineCopula, oce (CTD profile processing is D by design), qdapRegex, seasonal, svMisc, r4subcore, metalite — candidates were all coercion, printing, I/O wrappers or formula utilities; terra's flagged SpatVector methods and statnet.common's formula helpers are likewise plumbing.
 
-<!-- source: findings/cran_depth3_a.md -->
 ## Part: CRAN depth 3, batch A (abc .. MCMCglmm)
 
 Scope: the 66 packages of depth-3 batch A.
@@ -2350,7 +2338,6 @@ All candidates operate on horizon tables grouped by profile id, so they are chun
 
 formatters, knitr, gtable, jagsUI, lotri, cols4all, forestplot, algebraic.mle, GpGp, gdalraster (candidates were all print, format, or coercion plumbing).
 
-<!-- source: findings/cran_depth3_b.md -->
 ## Part: CRAN depth 3, batch B (MCMCpack .. xlsx)
 
 Sources read from `src/<pkg>/R`.

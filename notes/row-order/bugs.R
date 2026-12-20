@@ -17,7 +17,10 @@
 # the original order overflows after the first two rows and gives NA,
 # while the order with the last two rows swapped never overflows
 # and gives 2147483647.
-# `sum()`, which switches to a double accumulator, and `colSums()` avoid this.
+# `sum()` and `colSums()` avoid this.
+# `sum()` accumulates integers in a 64-bit integer (`isum()` in
+# src/main/summary.c) and returns a double only when the total leaves the
+# int range.
 x <- c(.Machine$integer.max, 1L, -1L)
 g <- c(1, 1, 1)
 rowsum(x, g)
