@@ -1615,10 +1615,10 @@ attribute_hidden SEXP do_listfiles(SEXP call, SEXP op, SEXP args, SEXP rho)
     RCNTXT cntxt;
     /* set up a context which will free the string buffer if
        there is an error */
-    cntxt.cend = &search_cleanup;
-    cntxt.cenddata = &pb;
     begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
                  R_NilValue, R_NilValue);
+    cntxt.cend = &search_cleanup;
+    cntxt.cenddata = &pb;
     for (int i = 0; i < LENGTH(d) ; i++) {
 	R_DIR *dir;
 	size_t len;
@@ -1688,10 +1688,10 @@ attribute_hidden SEXP do_listdirs(SEXP call, SEXP op, SEXP args, SEXP rho)
     RCNTXT cntxt;
     /* set up a context which will free the string buffer if
        there is an error */
-    cntxt.cend = &search_cleanup;
-    cntxt.cenddata = &pb;
     begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
                  R_NilValue, R_NilValue);
+    cntxt.cend = &search_cleanup;
+    cntxt.cenddata = &pb;
     for (int i = 0; i < LENGTH(d) ; i++) {
 	bool added_separator = FALSE;
 	R_DIR *dir;
@@ -2497,8 +2497,8 @@ attribute_hidden SEXP do_capabilities(SEXP call, SEXP op, SEXP args, SEXP rho)
 
     checkArity(op, args);
 
-    PROTECT(ans      = allocVector(LGLSXP, 19));
-    PROTECT(ansnames = allocVector(STRSXP, 19));
+    PROTECT(ans      = allocVector(LGLSXP, 20));
+    PROTECT(ansnames = allocVector(STRSXP, 20));
 
     SET_STRING_ELT(ansnames, i, mkChar("jpeg"));
 #ifdef HAVE_JPEG
@@ -2652,6 +2652,13 @@ attribute_hidden SEXP do_capabilities(SEXP call, SEXP op, SEXP args, SEXP rho)
 
     SET_STRING_ELT(ansnames, i, mkChar("libcurl"));
 #ifdef HAVE_LIBCURL
+    LOGICAL(ans)[i++] = TRUE;
+#else
+    LOGICAL(ans)[i++] = FALSE;
+#endif
+
+    SET_STRING_ELT(ansnames, i, mkChar("zstd"));
+#ifdef HAVE_ZSTD
     LOGICAL(ans)[i++] = TRUE;
 #else
     LOGICAL(ans)[i++] = FALSE;
@@ -3440,6 +3447,12 @@ attribute_hidden SEXP do_readlink(SEXP call, SEXP op, SEXP args, SEXP env)
     return ans;
 }
 
+static intptr_t attribute_no_sanitizer_instrumentation
+current_cstack_usage(void)
+{
+    int dummy;
+    return R_CStackDir * (R_CStackStart - (uintptr_t) &dummy);
+}
 
 attribute_hidden SEXP do_Cstack_info(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
@@ -3450,8 +3463,7 @@ attribute_hidden SEXP do_Cstack_info(SEXP call, SEXP op, SEXP args, SEXP rho)
     PROTECT(nms = allocVector(STRSXP, 4));
     /* FIXME: could be out of range */
     INTEGER(ans)[0] = (R_CStackLimit == -1) ? NA_INTEGER : (int) R_CStackLimit;
-    INTEGER(ans)[1] = (R_CStackLimit == -1) ? NA_INTEGER : (int)
-	(R_CStackDir * (R_CStackStart - (uintptr_t) &ans));
+    INTEGER(ans)[1] = (R_CStackLimit == -1) ? NA_INTEGER : (int) current_cstack_usage();
     INTEGER(ans)[2] = R_CStackDir;
     INTEGER(ans)[3] = R_EvalDepth;
     SET_STRING_ELT(nms, 0, mkChar("size"));

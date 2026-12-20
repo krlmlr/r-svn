@@ -199,6 +199,9 @@ gzFile R_gzopen (const char *path, const char *mode)
     s->stream.zalloc = (alloc_func) 0;
     s->stream.zfree = (free_func) 0;
     s->stream.opaque = (voidpf) 0;
+    /* destroy() tests this; inflateInit2/deflateInit2 leave it unset
+       when their first allocation fails. */
+    s->stream.state = Z_NULL;
     s->stream.next_in = s->buffer;
     s->stream.next_out = s->buffer;
     s->stream.avail_in = s->stream.avail_out = 0;
@@ -485,6 +488,7 @@ static Rz_off_t R_gztell (gzFile file)
 static int R_gzseek (gzFile file, Rz_off_t offset, int whence)
 {
     gz_stream *s = (gz_stream*) file;
+    Byte scratch[Z_BUFSIZE];
 
     if (s == NULL || whence == SEEK_END ||
         s->z_err == Z_ERRNO || s->z_err == Z_DATA_ERROR) return -1;
@@ -494,11 +498,11 @@ static int R_gzseek (gzFile file, Rz_off_t offset, int whence)
         if (offset < 0) return -1;
 
         /* At this point, offset is the number of zero bytes to write. */
-	memset(s->buffer, 0, Z_BUFSIZE);
+	memset(scratch, 0, Z_BUFSIZE);
 	while (offset > 0)  {
             uInt size = Z_BUFSIZE;
             if (offset < Z_BUFSIZE) size = (uInt) offset;
-            size = R_gzwrite(file, s->buffer, size);
+            size = R_gzwrite(file, scratch, size);
             if (size == 0) return -1;
             offset -= size;
         }
@@ -527,7 +531,7 @@ static int R_gzseek (gzFile file, Rz_off_t offset, int whence)
     while (offset > 0)  {
         int size = Z_BUFSIZE;
         if (offset < Z_BUFSIZE) size = (int) offset;
-        size = R_gzread(file, s->buffer, (uInt) size);
+        size = R_gzread(file, scratch, (uInt) size);
         if (size <= 0) return -1;
         offset -= size;
     }

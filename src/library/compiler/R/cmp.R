@@ -1727,7 +1727,10 @@ cmpComplexAssign <- function(symbol, lhs, value, superAssign, cb, cntxt) {
         endOP <- ENDASSIGN.OP
     }
     if (! cntxt$toplevel) cb$putcode(INCLNKSTK.OP)
-    ncntxt <- make.nonTailCallContext(cntxt)
+    if (cntxt$toplevel)
+        ncntxt <- make.nonTailCallContext(cntxt)
+    else
+        ncntxt <- make.argContext(cntxt)
     cmp(value, cb, ncntxt)
     csi <- cb$putconst(symbol)
     cb$putcode(startOP, csi)
@@ -2961,6 +2964,7 @@ notifyCompilerError <- function(msg)
 compile <- function(e, env = .GlobalEnv, options = NULL, srcref = NULL) {
     cenv <- makeCenv(env)
     cntxt <- make.toplevelContext(cenv, options)
+    cntxt$needRETURNJMP <- TRUE ## not a function body
     cntxt$env <- addCenvVars(cenv, findLocals(e, cntxt))
     if (mayCallBrowser(e, cntxt))
         ## NOTE: compilation will be attempted repeatedly

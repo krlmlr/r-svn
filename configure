@@ -184,6 +184,7 @@ test -x / || exit 1"
   as_lineno_2=";as_suggested=$as_suggested$LINENO;as_suggested=$as_suggested" as_lineno_2a=\$LINENO
   eval 'test \"x\$as_lineno_1'\$as_run'\" != \"x\$as_lineno_2'\$as_run'\" &&
   test \"x\`expr \$as_lineno_1'\$as_run' + 1\`\" = \"x\$as_lineno_2'\$as_run'\"' || exit 1
+test \$(( 1 + 1 )) = 2 || exit 1
 
   test -n \"\${ZSH_VERSION+set}\${BASH_VERSION+set}\" || (
     ECHO='\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\'
@@ -191,8 +192,7 @@ test -x / || exit 1"
     ECHO=\$ECHO\$ECHO\$ECHO\$ECHO\$ECHO\$ECHO
     PATH=/empty FPATH=/empty; export PATH FPATH
     test \"X\`printf %s \$ECHO\`\" = \"X\$ECHO\" \\
-      || test \"X\`print -r -- \$ECHO\`\" = \"X\$ECHO\" ) || exit 1
-test \$(( 1 + 1 )) = 2 || exit 1"
+      || test \"X\`print -r -- \$ECHO\`\" = \"X\$ECHO\" ) || exit 1"
   if (eval "$as_required") 2>/dev/null
 then :
   as_have_required=yes
@@ -741,9 +741,6 @@ CURL_CONFIG
 BUILD_TRE_FALSE
 BUILD_TRE_TRUE
 PCRE2_CONFIG
-TIRPC_CPPFLAGS
-BUILD_XDR_FALSE
-BUILD_XDR_TRUE
 use_tcltk
 TK_CONFIG
 TCL_CONFIG
@@ -877,8 +874,6 @@ ac_ct_DUMPBIN
 DUMPBIN
 LD
 FGREP
-EGREP
-GREP
 LIBTOOL
 C99FLAGS
 CC99
@@ -939,8 +934,11 @@ PDFLATEX
 PDFTEX
 TEX
 PAGER
+HAVE_FIND
 WHICH
 SED
+EGREP
+GREP
 INSTALL_DATA
 INSTALL_SCRIPT
 INSTALL_PROGRAM
@@ -1090,6 +1088,7 @@ with_2025blas
 with_readline
 with_pcre2
 with_pcre1
+with_libzstd
 with_aqua
 with_tcltk
 with_tcl_config
@@ -1893,6 +1892,7 @@ Optional Packages:
   --with-pcre2            use PCRE2 library (if available) [yes]
   --with-pcre1            use PCRE1 library (if available and PCRE2 is not)
                           [yes]
+  --with-libzstd          use zstd library if available [yes]
   --with-aqua             macOS only: use Aqua (if available) [yes]
   --with-tcltk            use Tcl/Tk (if available), or specify its library
                           dir [yes]
@@ -4880,6 +4880,23 @@ esac
 fi
 
 
+## zstd
+
+# Check whether --with-libzstd was given.
+if test ${with_libzstd+y}
+then :
+  withval=$with_libzstd; if test "${withval}" = no; then
+  use_libzstd=no
+else
+  use_libzstd=yes
+fi
+
+else case e in #(
+  e) use_libzstd=yes ;;
+esac
+fi
+
+
 ## Aqua.
 
 # Check whether --with-aqua was given.
@@ -5456,6 +5473,154 @@ case "${INSTALL}" in
 esac
 
 
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for grep that handles long lines and -e" >&5
+printf %s "checking for grep that handles long lines and -e... " >&6; }
+if test ${ac_cv_path_GREP+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -z "$GREP"; then
+  ac_path_GREP_found=false
+  # Loop through the user's path and test for each of PROGNAME-LIST
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH$PATH_SEPARATOR/usr/xpg4/bin
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_prog in grep ggrep
+   do
+    for ac_exec_ext in '' $ac_executable_extensions; do
+      ac_path_GREP="$as_dir$ac_prog$ac_exec_ext"
+      as_fn_executable_p "$ac_path_GREP" || continue
+# Check for GNU ac_path_GREP and select it if it is found.
+  # Check for GNU $ac_path_GREP
+case `"$ac_path_GREP" --version 2>&1` in #(
+*GNU*)
+  ac_cv_path_GREP="$ac_path_GREP" ac_path_GREP_found=:;;
+#(
+*)
+  ac_count=0
+  printf %s 0123456789 >"conftest.in"
+  while :
+  do
+    cat "conftest.in" "conftest.in" >"conftest.tmp"
+    mv "conftest.tmp" "conftest.in"
+    cp "conftest.in" "conftest.nl"
+    printf "%s\n" 'GREP' >> "conftest.nl"
+    "$ac_path_GREP" -e 'GREP$' -e '-(cannot match)-' < "conftest.nl" >"conftest.out" 2>/dev/null || break
+    diff "conftest.out" "conftest.nl" >/dev/null 2>&1 || break
+    as_fn_arith $ac_count + 1 && ac_count=$as_val
+    if test $ac_count -gt ${ac_path_GREP_max-0}; then
+      # Best one so far, save it but keep looking for a better one
+      ac_cv_path_GREP="$ac_path_GREP"
+      ac_path_GREP_max=$ac_count
+    fi
+    # 10*(2^10) chars as input seems more than enough
+    test $ac_count -gt 10 && break
+  done
+  rm -f conftest.in conftest.tmp conftest.nl conftest.out;;
+esac
+
+      $ac_path_GREP_found && break 3
+    done
+  done
+  done
+IFS=$as_save_IFS
+  if test -z "$ac_cv_path_GREP"; then
+    as_fn_error $? "no acceptable grep could be found in $PATH$PATH_SEPARATOR/usr/xpg4/bin" "$LINENO" 5
+  fi
+else
+  ac_cv_path_GREP=$GREP
+fi
+ ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_path_GREP" >&5
+printf "%s\n" "$ac_cv_path_GREP" >&6; }
+ GREP="$ac_cv_path_GREP"
+
+
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for egrep" >&5
+printf %s "checking for egrep... " >&6; }
+if test ${ac_cv_path_EGREP+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if echo a | $GREP -E '(a|b)' >/dev/null 2>&1
+   then ac_cv_path_EGREP="$GREP -E"
+   else
+     if test -z "$EGREP"; then
+  ac_path_EGREP_found=false
+  # Loop through the user's path and test for each of PROGNAME-LIST
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH$PATH_SEPARATOR/usr/xpg4/bin
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_prog in egrep
+   do
+    for ac_exec_ext in '' $ac_executable_extensions; do
+      ac_path_EGREP="$as_dir$ac_prog$ac_exec_ext"
+      as_fn_executable_p "$ac_path_EGREP" || continue
+# Check for GNU ac_path_EGREP and select it if it is found.
+  # Check for GNU $ac_path_EGREP
+case `"$ac_path_EGREP" --version 2>&1` in #(
+*GNU*)
+  ac_cv_path_EGREP="$ac_path_EGREP" ac_path_EGREP_found=:;;
+#(
+*)
+  ac_count=0
+  printf %s 0123456789 >"conftest.in"
+  while :
+  do
+    cat "conftest.in" "conftest.in" >"conftest.tmp"
+    mv "conftest.tmp" "conftest.in"
+    cp "conftest.in" "conftest.nl"
+    printf "%s\n" 'EGREP' >> "conftest.nl"
+    "$ac_path_EGREP" 'EGREP$' < "conftest.nl" >"conftest.out" 2>/dev/null || break
+    diff "conftest.out" "conftest.nl" >/dev/null 2>&1 || break
+    as_fn_arith $ac_count + 1 && ac_count=$as_val
+    if test $ac_count -gt ${ac_path_EGREP_max-0}; then
+      # Best one so far, save it but keep looking for a better one
+      ac_cv_path_EGREP="$ac_path_EGREP"
+      ac_path_EGREP_max=$ac_count
+    fi
+    # 10*(2^10) chars as input seems more than enough
+    test $ac_count -gt 10 && break
+  done
+  rm -f conftest.in conftest.tmp conftest.nl conftest.out;;
+esac
+
+      $ac_path_EGREP_found && break 3
+    done
+  done
+  done
+IFS=$as_save_IFS
+  if test -z "$ac_cv_path_EGREP"; then
+    as_fn_error $? "no acceptable egrep could be found in $PATH$PATH_SEPARATOR/usr/xpg4/bin" "$LINENO" 5
+  fi
+else
+  ac_cv_path_EGREP=$EGREP
+fi
+
+   fi ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_path_EGREP" >&5
+printf "%s\n" "$ac_cv_path_EGREP" >&6; }
+ EGREP="$ac_cv_path_EGREP"
+
+         EGREP_TRADITIONAL=$EGREP
+ ac_cv_path_EGREP_TRADITIONAL=$EGREP
+
 ## we would like a POSIX sed, and need one on Solaris
 for ac_prog in sed
 do
@@ -5568,7 +5733,56 @@ test -n "$WHICH" || WHICH="which"
 if test "${WHICH}" = which ; then
   ## needed to build and run R
   ## ends up hard-coded in the utils package
-  as_fn_error $? "which is required but missing" "$LINENO" 5
+  as_fn_error $? "'which' is required but missing" "$LINENO" 5
+fi
+
+## 'find' is needed for, e.g., --enable-R-framework and `make pdf`
+# Extract the first word of "find", so it can be a program name with args.
+set dummy find; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_HAVE_FIND+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$HAVE_FIND"; then
+  ac_cv_prog_HAVE_FIND="$HAVE_FIND" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_HAVE_FIND="yes"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  test -z "$ac_cv_prog_HAVE_FIND" && ac_cv_prog_HAVE_FIND="no"
+fi ;;
+esac
+fi
+HAVE_FIND=$ac_cv_prog_HAVE_FIND
+if test -n "$HAVE_FIND"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $HAVE_FIND" >&5
+printf "%s\n" "$HAVE_FIND" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+if test "${HAVE_FIND}" != yes ; then
+  as_fn_error $? "'find' is required but missing" "$LINENO" 5
 fi
 
 ## Make
@@ -10271,154 +10485,6 @@ Xsed="$SED -e 1s/^X//"
 
 
 
-
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for grep that handles long lines and -e" >&5
-printf %s "checking for grep that handles long lines and -e... " >&6; }
-if test ${ac_cv_path_GREP+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) if test -z "$GREP"; then
-  ac_path_GREP_found=false
-  # Loop through the user's path and test for each of PROGNAME-LIST
-  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
-for as_dir in $PATH$PATH_SEPARATOR/usr/xpg4/bin
-do
-  IFS=$as_save_IFS
-  case $as_dir in #(((
-    '') as_dir=./ ;;
-    */) ;;
-    *) as_dir=$as_dir/ ;;
-  esac
-    for ac_prog in grep ggrep
-   do
-    for ac_exec_ext in '' $ac_executable_extensions; do
-      ac_path_GREP="$as_dir$ac_prog$ac_exec_ext"
-      as_fn_executable_p "$ac_path_GREP" || continue
-# Check for GNU ac_path_GREP and select it if it is found.
-  # Check for GNU $ac_path_GREP
-case `"$ac_path_GREP" --version 2>&1` in #(
-*GNU*)
-  ac_cv_path_GREP="$ac_path_GREP" ac_path_GREP_found=:;;
-#(
-*)
-  ac_count=0
-  printf %s 0123456789 >"conftest.in"
-  while :
-  do
-    cat "conftest.in" "conftest.in" >"conftest.tmp"
-    mv "conftest.tmp" "conftest.in"
-    cp "conftest.in" "conftest.nl"
-    printf "%s\n" 'GREP' >> "conftest.nl"
-    "$ac_path_GREP" -e 'GREP$' -e '-(cannot match)-' < "conftest.nl" >"conftest.out" 2>/dev/null || break
-    diff "conftest.out" "conftest.nl" >/dev/null 2>&1 || break
-    as_fn_arith $ac_count + 1 && ac_count=$as_val
-    if test $ac_count -gt ${ac_path_GREP_max-0}; then
-      # Best one so far, save it but keep looking for a better one
-      ac_cv_path_GREP="$ac_path_GREP"
-      ac_path_GREP_max=$ac_count
-    fi
-    # 10*(2^10) chars as input seems more than enough
-    test $ac_count -gt 10 && break
-  done
-  rm -f conftest.in conftest.tmp conftest.nl conftest.out;;
-esac
-
-      $ac_path_GREP_found && break 3
-    done
-  done
-  done
-IFS=$as_save_IFS
-  if test -z "$ac_cv_path_GREP"; then
-    as_fn_error $? "no acceptable grep could be found in $PATH$PATH_SEPARATOR/usr/xpg4/bin" "$LINENO" 5
-  fi
-else
-  ac_cv_path_GREP=$GREP
-fi
- ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_path_GREP" >&5
-printf "%s\n" "$ac_cv_path_GREP" >&6; }
- GREP="$ac_cv_path_GREP"
-
-
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for egrep" >&5
-printf %s "checking for egrep... " >&6; }
-if test ${ac_cv_path_EGREP+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) if echo a | $GREP -E '(a|b)' >/dev/null 2>&1
-   then ac_cv_path_EGREP="$GREP -E"
-   else
-     if test -z "$EGREP"; then
-  ac_path_EGREP_found=false
-  # Loop through the user's path and test for each of PROGNAME-LIST
-  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
-for as_dir in $PATH$PATH_SEPARATOR/usr/xpg4/bin
-do
-  IFS=$as_save_IFS
-  case $as_dir in #(((
-    '') as_dir=./ ;;
-    */) ;;
-    *) as_dir=$as_dir/ ;;
-  esac
-    for ac_prog in egrep
-   do
-    for ac_exec_ext in '' $ac_executable_extensions; do
-      ac_path_EGREP="$as_dir$ac_prog$ac_exec_ext"
-      as_fn_executable_p "$ac_path_EGREP" || continue
-# Check for GNU ac_path_EGREP and select it if it is found.
-  # Check for GNU $ac_path_EGREP
-case `"$ac_path_EGREP" --version 2>&1` in #(
-*GNU*)
-  ac_cv_path_EGREP="$ac_path_EGREP" ac_path_EGREP_found=:;;
-#(
-*)
-  ac_count=0
-  printf %s 0123456789 >"conftest.in"
-  while :
-  do
-    cat "conftest.in" "conftest.in" >"conftest.tmp"
-    mv "conftest.tmp" "conftest.in"
-    cp "conftest.in" "conftest.nl"
-    printf "%s\n" 'EGREP' >> "conftest.nl"
-    "$ac_path_EGREP" 'EGREP$' < "conftest.nl" >"conftest.out" 2>/dev/null || break
-    diff "conftest.out" "conftest.nl" >/dev/null 2>&1 || break
-    as_fn_arith $ac_count + 1 && ac_count=$as_val
-    if test $ac_count -gt ${ac_path_EGREP_max-0}; then
-      # Best one so far, save it but keep looking for a better one
-      ac_cv_path_EGREP="$ac_path_EGREP"
-      ac_path_EGREP_max=$ac_count
-    fi
-    # 10*(2^10) chars as input seems more than enough
-    test $ac_count -gt 10 && break
-  done
-  rm -f conftest.in conftest.tmp conftest.nl conftest.out;;
-esac
-
-      $ac_path_EGREP_found && break 3
-    done
-  done
-  done
-IFS=$as_save_IFS
-  if test -z "$ac_cv_path_EGREP"; then
-    as_fn_error $? "no acceptable egrep could be found in $PATH$PATH_SEPARATOR/usr/xpg4/bin" "$LINENO" 5
-  fi
-else
-  ac_cv_path_EGREP=$EGREP
-fi
-
-   fi ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_path_EGREP" >&5
-printf "%s\n" "$ac_cv_path_EGREP" >&6; }
- EGREP="$ac_cv_path_EGREP"
-
-         EGREP_TRADITIONAL=$EGREP
- ac_cv_path_EGREP_TRADITIONAL=$EGREP
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for fgrep" >&5
 printf %s "checking for fgrep... " >&6; }
@@ -26956,16 +27022,9 @@ then :
   printf %s "(cached) " >&6
 else case e in #(
   e) echo "#include <math.h>" > conftest.c
-cc_minus_MM=false
-if test "${GCC}" = yes; then
-  case "${CC_VERSION}" in
-    1.*|2.*|3.[01]*) ;;
-    *) cc_minus_MM="${CC} -MM" ;;
-  esac
-fi
-for prog in "${cc_minus_MM}" "${CC} -M" "${CPP} -M" "cpp -M"; do
+for prog in "${CC} -MM" "${CC} -M" "${CPP} -MM" "cpp -MM" "${CPP} -M" "cpp -M"; do
   if ${prog} ${CPPFLAGS} conftest.c 2>/dev/null | \
-      grep 'conftest.o: conftest.c' >/dev/null; then
+      grep '^conftest.o: ' >/dev/null; then
     r_cv_prog_cc_m="${prog}"
     break
   fi
@@ -26973,7 +27032,7 @@ done ;;
 esac
 fi
 
-if test "${r_cv_prog_cc_m}" = "${cc_minus_MM}"; then
+if test "${r_cv_prog_cc_m}" = "${CC} -MM"; then
   r_cv_prog_cc_m="\$(CC) -MM"
 elif  test "${r_cv_prog_cc_m}" = "${CC} -M"; then
   r_cv_prog_cc_m="\$(CC) -M"
@@ -27001,6 +27060,7 @@ EOF
 else
   cat << \EOF >> ${r_cc_rules_frag}
 .c.d:
+	@echo "don't know how to make \$@ from \$<"
 	@echo > $@
 EOF
 fi
@@ -27569,7 +27629,7 @@ _ACEOF
 # flags.
 r_save_CFLAGS=$CFLAGS
 CFLAGS="$CFLAGS $r_verb"
-(eval echo $as_me:27572: \"$ac_link\") >&5
+(eval echo $as_me:27632: \"$ac_link\") >&5
 r_c_v_output=`eval $ac_link 5>&1 2>&1 | grep -v 'Driving:'`
 echo "$r_c_v_output" >&5
 CFLAGS=$r_save_CFLAGS
@@ -27647,7 +27707,7 @@ _ACEOF
 # flags.
 r_save_CFLAGS=$CFLAGS
 CFLAGS="$CFLAGS $r_cv_prog_c_v"
-(eval echo $as_me:27650: \"$ac_link\") >&5
+(eval echo $as_me:27710: \"$ac_link\") >&5
 r_c_v_output=`eval $ac_link 5>&1 2>&1 | grep -v 'Driving:'`
 echo "$r_c_v_output" >&5
 CFLAGS=$r_save_CFLAGS
@@ -28689,7 +28749,7 @@ if test ${r_cv_prog_cxx_m+y}
 then :
   printf %s "(cached) " >&6
 else case e in #(
-  e) echo "#include <math.h>" > conftest.cc
+  e) echo "#include <cmath>" > conftest.cc
 if test -n "`${CXX} ${CPPFLAGS} -M conftest.cc 2>/dev/null | grep conftest`"; then
   r_cv_prog_cxx_m=yes
 else
@@ -28741,7 +28801,7 @@ else case e in #(
   e) echo "#include <math.h>" > conftest.m
 for prog in "${OBJC} -MM" "${OBJC} -M" "${CPP} -M" "cpp -M"; do
   if ${prog} ${CPPFLAGS} conftest.m 2>/dev/null | \
-      grep 'conftest.o: conftest.m' >/dev/null; then
+      grep '^conftest.o: ' >/dev/null; then
     r_cv_prog_objc_m="${prog}"
     break
   fi
@@ -52262,247 +52322,6 @@ fi
 printf "%s\n" "$r_cv_bsd_networking" >&6; }
 
 
-## XDR headers and library routines.
-ac_fn_c_check_header_compile "$LINENO" "rpc/types.h" "ac_cv_header_rpc_types_h" "$ac_includes_default"
-if test "x$ac_cv_header_rpc_types_h" = xyes
-then :
-
-fi
-
-if test "${ac_cv_header_rpc_types_h}" = yes ; then
-  ac_fn_c_check_header_compile "$LINENO" "rpc/xdr.h" "ac_cv_header_rpc_xdr_h" "#include <rpc/types.h>
-"
-if test "x$ac_cv_header_rpc_xdr_h" = xyes
-then :
-
-fi
-
-fi
-if test "${ac_cv_header_rpc_types_h}" = yes && \
-   test "${ac_cv_header_rpc_xdr_h}" = yes ; then
-  r_xdr=yes
-else
-  r_xdr=no
-fi
-TIRPC_CPPFLAGS=
-if test "${r_xdr}" = no ; then
-  ## No RPC headers, so try for TI-RPC headers: need /usr/include/tirpc
-  ## on include path to find /usr/include/tirpc/netconfig.h
-  save_CPPFLAGS=${CPPFLAGS}
-  CPPFLAGS="${CPPFLAGS} -I/usr/include/tirpc"
-  ac_fn_c_check_header_compile "$LINENO" "tirpc/rpc/types.h" "ac_cv_header_tirpc_rpc_types_h" "$ac_includes_default"
-if test "x$ac_cv_header_tirpc_rpc_types_h" = xyes
-then :
-
-fi
-
-  if test "${ac_cv_header_tirpc_rpc_types_h}" = yes ; then
-    ac_fn_c_check_header_compile "$LINENO" "tirpc/rpc/xdr.h" "ac_cv_header_tirpc_rpc_xdr_h" "#include <tirpc/rpc/types.h>
-"
-if test "x$ac_cv_header_tirpc_rpc_xdr_h" = xyes
-then :
-
-fi
-
-  fi
-  if test "${ac_cv_header_tirpc_rpc_types_h}" = yes && \
-       test "${ac_cv_header_tirpc_rpc_xdr_h}" = yes &&
-       test "${ac_cv_search_xdr_string}" != no ; then
-    TIRPC_CPPFLAGS=-I/usr/include/tirpc
-    r_xdr=yes
-  fi
-  CPPFLAGS="${save_CPPFLAGS}"
-fi
-if test "${r_xdr}" = yes ; then
-  ## -lnsl is needed on Solaris
-  ## 2018: Sun RPC is being unbundled from glibc, at least in Fedora 28
-  ## (https://fedoraproject.org/wiki/Changes/SunRPCRemoval)
-  ## Use libtirpc instead, which has been a possible source since ca 2007
-  r_save_CPPFLAGS="${CPPFLAGS}"
-  CPPFLAGS="${CPPFLAGS} ${TIRPC_CPPFLAGS}"
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for XDR library" >&5
-printf %s "checking for XDR library... " >&6; }
-if test ${r_cv_search_xdr+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) r_func_search_save_LIBS=$LIBS
-cat > conftest.c <<EOF
-#include <rpc/xdr.h>
-#include <stdlib.h>
-#include "confdefs.h"
-
-int main(void) {
-  XDR xdrs;
-  int srci = 1234;
-  int dsti = 0;
-  char buf[4];
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_ENCODE);
-  xdr_int(&xdrs, &srci);
-  xdr_destroy(&xdrs);
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_DECODE);
-  xdr_int(&xdrs, &dsti);
-  xdr_destroy(&xdrs);
-
-  if (srci == dsti) exit(0); /* SUCCESS, real XDR found */
-  exit(1);
-}
-EOF
-for r_lib in '' nsl tirpc
-do
-  if test -z "$r_lib"; then
-    r_res="none required"
-  else
-    r_res=-l$r_lib
-    LIBS="-l$r_lib  $r_func_search_save_LIBS"
-  fi
-  if test "$cross_compiling" = yes
-then :
-  { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
-printf "%s\n" "$as_me: error: in '$ac_pwd':" >&2;}
-as_fn_error $? "cannot run test program while cross compiling
-See 'config.log' for more details" "$LINENO" 5; }
-else case e in #(
-  e) if ac_fn_c_try_run "$LINENO"
-then :
-  r_cv_search_xdr=$r_res
-fi
-rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext \
-  conftest.$ac_objext conftest.beam ;;
-esac
-fi
-
-  if test ${r_cv_search_xdr+y}
-then :
-  break
-fi
-done
-if test ${r_cv_search_xdr+y}
-then :
-
-else case e in #(
-  e) r_cv_search_xdr=no ;;
-esac
-fi
-rm conftest.$ac_ext
-LIBS=$r_func_search_save_LIBS ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $r_cv_search_xdr" >&5
-printf "%s\n" "$r_cv_search_xdr" >&6; }
-r_res=$r_cv_search_xdr
-if test "$r_res" != no
-then :
-  test "$r_res" = "none required" || LIBS="$r_res $LIBS"
-
-else case e in #(
-  e) r_xdr=no ;;
-esac
-fi
-
-  CPPFLAGS="${r_save_CPPFLAGS}"
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for XDR support" >&5
-printf %s "checking for XDR support... " >&6; }
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: ${r_xdr}" >&5
-printf "%s\n" "${r_xdr}" >&6; }
- if test "x${r_xdr}" = xno; then
-  BUILD_XDR_TRUE=
-  BUILD_XDR_FALSE='#'
-else
-  BUILD_XDR_TRUE='#'
-  BUILD_XDR_FALSE=
-fi
-
-
-if test "${r_xdr}" = no ; then
-  ## check internal xdr can be used
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether internal XDR can be used" >&5
-printf %s "checking whether internal XDR can be used... " >&6; }
-if test ${r_cv_internal_xdr_usable+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) if test "${cross_compiling}" = yes; then
-  r_cv_internal_xdr_usable=yes
-else
-  cat >conftestx.c <<EOF
-#include <stdint.h>
-#include <stdlib.h>
-#include <rpc/types.h>
-#include <rpc/xdr.h>
-
-void xdrmem_create(register XDR *xdrs, caddr_t addr, u_int size,
-                   enum xdr_op op) {
-  (void)xdrs; (void)addr; (void)size; (void)op;
-  exit(0); /* SUCCESS, internal implementation can be called */
-}
-EOF
-  cat >conftest.c <<EOF
-#include <stdint.h>
-#include <stdlib.h>
-#include <rpc/types.h>
-#include <rpc/xdr.h>
-
-extern void xdrmem_create(register XDR *xdrs, caddr_t addr, u_int size,
-                   enum xdr_op op);
-
-int main(void) {
-  XDR xdrs;
-  char buf[4];
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_ENCODE);
-  exit(1); /* FAILURE, internal implementation is not called */
-}
-EOF
-  r_save_CPPFLAGS="${CPPFLAGS}"
-  CPPFLAGS="${CPPFLAGS} -I${srcdir}/src/extra/xdr"
-  r_cv_internal_xdr_usable=no
-  if ${CC} ${CPPFLAGS} ${CFLAGS} -c conftestx.c \
-       1>&5 2>&5 && \
-     ${CC} ${CPPFLAGS} ${CFLAGS} -c conftest.c
-       1>&5 2>&5 && \
-     ${AR} ${ARFLAGS} conftestx.${libext} conftestx.${ac_objext} \
-       1>&5 2>&5 && \
-     ${RANLIB} conftestx.${libext} \
-       1>&5 2>&5 && \
-     ${CC} ${CPPFLAGS} ${CFLAGS} ${LDFLAGS} ${MAIN_LDFLAGS} \
-       -o conftest${ac_exeext} conftest.${ac_objext} conftestx.${libext} \
-       1>&5 2>&5 ; then
-
-     ./conftest${ac_exeext} 2>&5
-     if test ${?} = 0; then
-       r_cv_internal_xdr_usable=yes
-     fi
-  fi
-  rm -f conftestxi.c conftestx.c
-  CPPFLAGS="${r_save_CPPFLAGS}"
-fi # not cross-compiling
- ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $r_cv_internal_xdr_usable" >&5
-printf "%s\n" "$r_cv_internal_xdr_usable" >&6; }
-if test "${r_cv_internal_xdr_usable}" = no ; then
-  case "${host_os}" in
-    linux*)
-      as_fn_error $? "Internal XDR cannot be used. Maybe install a development version of TI-RPC?" "$LINENO" 5
-      ;;
-    *)
-      ## unlikely
-      as_fn_error $? "Internal XDR cannot be used." "$LINENO" 5
-      ;;
-  esac
-elif test "${cross_compiling}" = yes; then
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: Assuming internal XDR works (cross-compiling)." >&5
-printf "%s\n" "$as_me: WARNING: Assuming internal XDR works (cross-compiling)." >&2;}
-fi
-
-fi
-
-
 ## zlib headers and libraries.
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for inflateInit2_ in -lz" >&5
 printf %s "checking for inflateInit2_ in -lz... " >&6; }
@@ -52926,7 +52745,8 @@ else
 fi
 
 
-## Zstd headers and libraries.
+## libzstd headers and libraries.
+if test "x$use_libzstd" = xyes; then
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for ZSTD_versionNumber in -lzstd" >&5
 printf %s "checking for ZSTD_versionNumber in -lzstd... " >&6; }
 if test ${ac_cv_lib_zstd_ZSTD_versionNumber+y}
@@ -53079,11 +52899,15 @@ fi
 printf "%s\n" "#define HAVE_ZSTD_DECOMPRESSBOUND 1" >>confdefs.h
 
   fi
-# so far we don't require it, but we might
-#else
-#  AC_MSG_ERROR("libzstd library and headers are required")
+# Required as from R 4.7.0
+else
+  as_fn_error $? "\"libzstd library and headers are required\"" "$LINENO" 5
 fi
 
+else
+# for completeness as R_ZSTD sets it
+have_zstd = no
+fi
 
 ## libdeflate headers and libraries.
 
@@ -56055,7 +55879,7 @@ recommended_pkgs=`grep '^R_PKGS_RECOMMENDED *=' \
   ${srcdir}/share/make/vars.mk | sed 's/.*=//'`
 for pkg in ${recommended_pkgs}; do
   n_pkg=`ls ${srcdir}/src/library/Recommended/${pkg}_*.tar.gz | wc -l`
-  if test ${n_pkg} -ne 1; then
+  if test ${n_pkg} -lt 1; then
     r_cv_misc_recommended_packages=no
     break
   fi
@@ -60832,7 +60656,7 @@ printf "%s\n" "#define FC_VER \"${FC_VER}\"" >>confdefs.h
 
 ac_config_headers="$ac_config_headers src/include/config.h"
 
-ac_config_files="$ac_config_files Makeconf Makefile doc/Makefile doc/html/Makefile doc/manual/Makefile etc/Makefile etc/Makeconf etc/Renviron etc/javaconf etc/ldpaths m4/Makefile po/Makefile share/Makefile src/Makefile src/appl/Makefile src/extra/Makefile src/extra/blas/Makefile src/extra/intl/Makefile src/extra/tre/Makefile src/extra/tzone/Makefile src/extra/xdr/Makefile src/include/Makefile src/include/Rmath.h0 src/include/R_ext/Makefile src/library/Recommended/Makefile src/library/Makefile src/library/base/DESCRIPTION src/library/base/Makefile src/library/compiler/DESCRIPTION src/library/compiler/Makefile src/library/datasets/DESCRIPTION src/library/datasets/Makefile src/library/graphics/DESCRIPTION src/library/graphics/Makefile src/library/graphics/src/Makefile src/library/grDevices/DESCRIPTION src/library/grDevices/Makefile src/library/grDevices/src/Makefile src/library/grDevices/src/cairo/Makefile src/library/grid/DESCRIPTION src/library/grid/Makefile src/library/grid/src/Makefile src/library/methods/DESCRIPTION src/library/methods/Makefile src/library/methods/src/Makefile src/library/parallel/DESCRIPTION src/library/parallel/Makefile src/library/parallel/src/Makefile src/library/profile/Makefile src/library/stats/DESCRIPTION src/library/stats/Makefile src/library/stats/src/Makefile src/library/stats4/DESCRIPTION src/library/stats4/Makefile src/library/splines/DESCRIPTION src/library/splines/Makefile src/library/splines/src/Makefile src/library/tcltk/DESCRIPTION src/library/tcltk/Makefile src/library/tcltk/src/Makefile src/library/tools/DESCRIPTION src/library/tools/Makefile src/library/tools/src/Makefile src/library/translations/DESCRIPTION src/library/translations/Makefile src/library/utils/DESCRIPTION src/library/utils/Makefile src/library/utils/src/Makefile src/main/Makefile src/modules/Makefile src/modules/X11/Makefile src/modules/internet/Makefile src/modules/lapack/Makefile src/nmath/Makefile src/nmath/standalone/Makefile src/scripts/Makefile src/scripts/R.sh src/scripts/Rcmd src/scripts/javareconf src/scripts/mkinstalldirs src/scripts/pager src/scripts/rtags src/unix/Makefile tests/Makefile tests/Embedding/Makefile tests/Examples/Makefile tools/Makefile"
+ac_config_files="$ac_config_files Makeconf Makefile doc/Makefile doc/html/Makefile doc/manual/Makefile etc/Makefile etc/Makeconf etc/Renviron etc/javaconf etc/ldpaths m4/Makefile po/Makefile share/Makefile src/Makefile src/appl/Makefile src/extra/Makefile src/extra/blas/Makefile src/extra/intl/Makefile src/extra/tre/Makefile src/extra/tzone/Makefile src/include/Makefile src/include/Rmath.h0 src/include/R_ext/Makefile src/library/Recommended/Makefile src/library/Makefile src/library/base/DESCRIPTION src/library/base/Makefile src/library/compiler/DESCRIPTION src/library/compiler/Makefile src/library/datasets/DESCRIPTION src/library/datasets/Makefile src/library/graphics/DESCRIPTION src/library/graphics/Makefile src/library/graphics/src/Makefile src/library/grDevices/DESCRIPTION src/library/grDevices/Makefile src/library/grDevices/src/Makefile src/library/grDevices/src/cairo/Makefile src/library/grid/DESCRIPTION src/library/grid/Makefile src/library/grid/src/Makefile src/library/methods/DESCRIPTION src/library/methods/Makefile src/library/methods/src/Makefile src/library/parallel/DESCRIPTION src/library/parallel/Makefile src/library/parallel/src/Makefile src/library/profile/Makefile src/library/stats/DESCRIPTION src/library/stats/Makefile src/library/stats/src/Makefile src/library/stats4/DESCRIPTION src/library/stats4/Makefile src/library/splines/DESCRIPTION src/library/splines/Makefile src/library/splines/src/Makefile src/library/tcltk/DESCRIPTION src/library/tcltk/Makefile src/library/tcltk/src/Makefile src/library/tools/DESCRIPTION src/library/tools/Makefile src/library/tools/src/Makefile src/library/translations/DESCRIPTION src/library/translations/Makefile src/library/utils/DESCRIPTION src/library/utils/Makefile src/library/utils/src/Makefile src/main/Makefile src/modules/Makefile src/modules/X11/Makefile src/modules/internet/Makefile src/modules/lapack/Makefile src/nmath/Makefile src/nmath/standalone/Makefile src/scripts/Makefile src/scripts/R.sh src/scripts/Rcmd src/scripts/javareconf src/scripts/mkinstalldirs src/scripts/pager src/scripts/rtags src/unix/Makefile tests/Makefile tests/Embedding/Makefile tests/Examples/Makefile tools/Makefile"
 
 
 ac_config_commands="$ac_config_commands stamp-h"
@@ -61043,10 +60867,6 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${BUILD_AQUA_TRUE}" && test -z "${BUILD_AQUA_FALSE}"; then
   as_fn_error $? "conditional \"BUILD_AQUA\" was never defined.
-Usually this means the macro was only invoked conditionally." "$LINENO" 5
-fi
-if test -z "${BUILD_XDR_TRUE}" && test -z "${BUILD_XDR_FALSE}"; then
-  as_fn_error $? "conditional \"BUILD_XDR\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${BUILD_TRE_TRUE}" && test -z "${BUILD_TRE_FALSE}"; then
@@ -62162,7 +61982,6 @@ do
     "src/extra/intl/Makefile") CONFIG_FILES="$CONFIG_FILES src/extra/intl/Makefile" ;;
     "src/extra/tre/Makefile") CONFIG_FILES="$CONFIG_FILES src/extra/tre/Makefile" ;;
     "src/extra/tzone/Makefile") CONFIG_FILES="$CONFIG_FILES src/extra/tzone/Makefile" ;;
-    "src/extra/xdr/Makefile") CONFIG_FILES="$CONFIG_FILES src/extra/xdr/Makefile" ;;
     "src/include/Makefile") CONFIG_FILES="$CONFIG_FILES src/include/Makefile" ;;
     "src/include/Rmath.h0") CONFIG_FILES="$CONFIG_FILES src/include/Rmath.h0" ;;
     "src/include/R_ext/Makefile") CONFIG_FILES="$CONFIG_FILES src/include/R_ext/Makefile" ;;
@@ -63856,6 +63675,15 @@ else
   r_external_libs="${r_external_libs}${separator}libdeflate"
 fi
 fi
+if test "x$have_zstd" = xyes; then
+  separator=", "
+test -z "${separator}" && separator=" "
+if test -z "${r_external_libs}"; then
+  r_external_libs="zstd"
+else
+  r_external_libs="${r_external_libs}${separator}zstd"
+fi
+fi
 
 r_capabilities=
 r_no_capabilities=
@@ -64204,6 +64032,10 @@ fi
 if test "${USE_INCLUDED_LIBINTL}" = "yes"; then
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: Using the bundled libintl is deprecated." >&5
 printf "%s\n" "$as_me: WARNING: Using the bundled libintl is deprecated." >&2;}
+fi
+if test -z "${r_cv_prog_cc_m}"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: No way was found to determine C dependencies, so incremental builds may be incomoplete." >&5
+printf "%s\n" "$as_me: WARNING: No way was found to determine C dependencies, so incremental builds may be incomoplete." >&2;}
 fi
 
 

@@ -1,13 +1,13 @@
 % File src/library/base/man/Sys.time.Rd
-% Part of the R package, https://www.R-project.org
-% Copyright 1995-2014 R Core Team
+% Part of R, https://www.R-project.org
+% Copyright 1995-2026 R Core Team
 % Distributed under GPL 2 or later
 
 \name{Sys.time}
+\title{Get Current Date and Time}
 \alias{Sys.time}
 \alias{Sys.Date}
-
-\title{Get Current Date and Time}
+\alias{t_or_Sys.time}
 \description{
   \code{Sys.time} and \code{Sys.Date} returns the system's idea of the
   current date with and without time.
@@ -15,15 +15,24 @@
 \usage{
 Sys.time()
 Sys.Date()
+
+t_or_Sys.time(t = Sys.getenv("SOURCE_DATE_EPOCH"))
+}
+\arguments{
+  \item{t}{a string with the number of seconds, excluding leap seconds,
+    since 1 Jan 1970 00:00:00 UTC.  The default, notably used for
+    \sQuote{reproducible builds} of \R, must be an ASCII representation of
+    a non-negative integer, identical to the output format of UNIX \samp{date +\%s},
+    see also \url{https://reproducible-builds.org/specs/source-date-epoch/}.}
 }
 \details{
-  \code{Sys.time} returns an absolute date-time value which can be
+  \code{Sys.time} and \code{t_or_Sys.time} return an absolute date-time value which can be
   converted to various time zones and may return different days.
 
   \code{Sys.Date} returns the current day in the current \link{time zone}.
 }
 \value{
-  \code{Sys.time} returns an object of class \code{"POSIXct"} (see
+  \code{Sys.time} and \code{t_or_Sys.time} return an object of class \code{"POSIXct"} (see
   \link{DateTimeClasses}).  On almost all systems it will have
   sub-second accuracy, possibly microseconds or better.  On Windows it
   increments in clock ticks (usually 1/60 of a second) reported to
@@ -41,15 +50,15 @@ Sys.Date()
   string.
 
   \code{\link{Sys.timezone}}.
-  
+
   \code{\link{system.time}} for measuring elapsed/CPU time of expressions.
 }
-\examples{\donttest{
+\examples{\dontdiff{
 Sys.time()
 ## print with possibly greater accuracy:
 op <- options(digits.secs = 6)
-Sys.time()
-options(op)
+(st <- Sys.time())
+options(op); st # back to previous (w/o fractional sec)
 
 ## locale-specific version of date()
 format(Sys.time(), "\%a \%b \%d \%X \%Y")

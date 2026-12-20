@@ -1,7 +1,7 @@
 #  File src/library/methods/R/methodsTable.R
-#  Part of the R package, https://www.R-project.org
+#  Part of R, https://www.R-project.org
 #
-#  Copyright (C) 1995-2024 The R Core Team
+#  Copyright (C) 1995-2026 The R Core Team
 #
 #  This program is free software; you can redistribute it and/or modify
 #  it under the terms of the GNU General Public License as published by
@@ -260,7 +260,7 @@
 .cacheMethodInTable <- function(fdef, sig, def,
                                 table = get(".AllMTable", envir = fenv)) {
     ## store method in cache table.
-    ## called from setMethod(), and 
+    ## called from setMethod(), and
     ## also   from cacheMethod (from as(), as<-())
   fenv <- environment(fdef)
   if(missing(table) && !exists(".AllMTable", envir = fenv, inherits = FALSE))
@@ -982,58 +982,63 @@
     NULL
 }
 
-.updateMethodsInTable <- function(generic, where, attach) {
+.updateMethodsInTable <- function(generic, where, attach, chkGrp = TRUE) {
   fenv <- environment(generic)
   reset <- identical(attach, "reset")
+  changed <- reset
   if(is.null(mtable <- fenv$.MTable)) {
       .setupMethodsTables(generic)
       mtable <- get(".MTable", envir = fenv)
+      changed <- changed || attach
   }
   if(!reset) {
     env <- as.environment(where)
     tname <- .TableMetaName(generic@generic, generic@package)
     if(!is.null(tt <- env[[tname]])) {
       .mergeMethodsTable(generic, mtable, tt, attach)
+      changed <- changed || attach
     }
     ## else used to warn, but the generic may be implicitly required
     ## by class inheritance, without any explicit methods in this package
   }
-  if(length(generic@group)) {
+  if(is(generic, "groupGenericFunction")) {
+      for(g in getGroupMembers(generic))
+          changed <- .updateMethodsInTable(getGeneric(g), where, attach, chkGrp = FALSE) || changed
+      if(chkGrp && changed)
+          .checkGroupSigLength(list(generic@generic), list(generic))
+  } else if(chkGrp && changed && length(generic@group)) {
       groups <- as.list(generic@group)
       generics <- vector("list", length(groups))
       for(i in seq_along(groups))
         generics[[i]] <- getGeneric(groups[[i]])
-    .checkGroupSigLength(groups, generics)
-  }
-  if(is(generic, "groupGenericFunction")) {
-      .checkGroupSigLength(list(generic@generic), list(generic))
-      for(g in getGroupMembers(generic))
-          .updateMethodsInTable(getGeneric(g), where, attach)
+      .checkGroupSigLength(groups, generics)
   }
   .resetInheritedMethods(fenv, mtable)
-  mtable
+  if(chkGrp) mtable else changed
 }
 
 .resetInheritedMethods <- function(fenv, mtable) {
-    allObjects <- character()
     direct <- names(mtable)
     if(!is.null(allTable <- fenv$.AllMTable)) {
         ## remove all inherited methods.  Note that code (e.g. setMethod) that asigns
         ## a new method to mtable is responsible for copying it to allTable as well.
         allObjects <- names(allTable)
-        remove(list = setdiff(allObjects, direct), envir = allTable)
+        idx <- match(allObjects, direct)
+        if (anyNA(idx))
+            remove(list = allObjects[is.na(idx)], envir = allTable)
     }
     else {
         allTable <- new.env(TRUE, fenv)
-        assign(".AllMTable", allTable, envir = fenv)
+        fenv$.AllMTable <- allTable
     }
     ## check for missing direct objects; usually a non-existent AllMTable?
-    if(anyNA(match(direct, allObjects))) {
+    if(length(direct) > length(allTable)) {
         list2env(as.list(mtable, all.names=TRUE), allTable)
     }
     for (d in direct) {
         m <- allTable[[d]]
-        if (is(m, "MethodWithNext"))
+        if(isS4(m) && !.identC(m_cl <- class(m), "MethodDefinition")  &&
+                      !.identC(m_cl,         "derivedDefaultMethod")  && is(m, "MethodWithNext"))
             allTable[[d]] <- as(m, "MethodDefinition")
     }
     NULL
@@ -1104,6 +1109,7 @@
 }
 
 ## temporary switch for tables (not used anywhere; for debugging)
+## MJ: now used to condition use of '.Methods'
 useMTable <- function(onOff = NA)
   .Call(C_R_set_method_dispatch, as.logical(onOff))
 
@@ -1162,7 +1168,7 @@ useMTable <- function(onOff = NA)
     if(check) {
         get0(name, envir = env, inherits = FALSE) %||% {
             .setupMethodsTables(fdef, initialize = TRUE)
-            get0(name, envir = env, inherits = FALSE) %||% stop("invalid methods table request") 
+            get0(name, envir = env, inherits = FALSE) %||% stop("invalid methods table request")
         }
     }
     else

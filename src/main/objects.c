@@ -351,6 +351,35 @@ SEXP createS3Vars(SEXP dotGeneric, SEXP dotGroup, SEXP dotClass, SEXP dotMethod,
     return v;
 }
 
+attribute_hidden
+SEXP createS4Vars(SEXP fdef, SEXP mdef) {
+    static SEXP genericSymbol = NULL,
+	targetSymbol = NULL,
+	definedSymbol = NULL;
+    if (!genericSymbol) {
+	genericSymbol = install("generic");
+	targetSymbol = install("target");
+	definedSymbol = install("defined");
+    }
+    SEXP dotGeneric = R_NilValue,
+	dotTarget = R_NilValue,
+	dotDefined = R_NilValue;
+    for (SEXP a = ATTRIB(fdef); a != R_NilValue; a = CDR(a))
+	if (TAG(a) == genericSymbol)
+	    dotGeneric = CAR(a);
+    for (SEXP a = ATTRIB(mdef); a != R_NilValue; a = CDR(a)) {
+	if (TAG(a) == targetSymbol)
+	    dotTarget = CAR(a);
+	else if (TAG(a) == definedSymbol)
+	    dotDefined = CAR(a);
+    }
+    SEXP v = R_NilValue;
+    v = addS3Var(v, R_dot_defined, dotDefined);
+    v = addS3Var(v, R_dot_target , dotTarget );
+    v = addS3Var(v, R_dot_Method , mdef      );
+    v = addS3Var(v, R_dot_Generic, dotGeneric);
+    return v;
+}
 
 static
 SEXP dispatchMethod(SEXP op, SEXP sxp, SEXP dotClass, RCNTXT *cptr, SEXP method,
@@ -406,7 +435,7 @@ SEXP dispatchMethod(SEXP op, SEXP sxp, SEXP dotClass, RCNTXT *cptr, SEXP method,
 		    }
 		}
 		SEXP val;
-		char buf[8192];
+		static char buf[8192];
 		switch(option) {
 		case 0: // forward all, as in the past before R 4.4.0
 		    UNPROTECT(1); /* newvars */
@@ -417,8 +446,7 @@ SEXP dispatchMethod(SEXP op, SEXP sxp, SEXP dotClass, RCNTXT *cptr, SEXP method,
 		    if (TAG(s) == R_dot_defined ||
 			TAG(s) == R_dot_Method ||
 			TAG(s) == R_dot_target ||
-			TAG(s) == R_dot_Generic ||
-			TAG(s) == R_dot_Methods) {
+			TAG(s) == R_dot_Generic) {
 			UNPROTECT(1); /* newvars */
 			newvars = PROTECT(CONS(CAR(s), newvars));
 			SET_TAG(newvars, TAG(s));
@@ -431,8 +459,7 @@ SEXP dispatchMethod(SEXP op, SEXP sxp, SEXP dotClass, RCNTXT *cptr, SEXP method,
 		    if (TAG(s) != R_dot_defined &&
 			TAG(s) != R_dot_Method &&
 			TAG(s) != R_dot_target &&
-			TAG(s) != R_dot_Generic &&
-			TAG(s) != R_dot_Methods)
+			TAG(s) != R_dot_Generic)
 			warningcall_immediate(R_NilValue,
 					      "UseMethod forwarding '%s' "
 					      "in generic '%s'",
@@ -583,7 +610,7 @@ SEXP do_usemethod(SEXP call, SEXP op, SEXP args, SEXP env)
     }
     else { // no method found
 #define CLLEN 1024
-	char cl[CLLEN] = {0};
+	char *cl = R_alloc(CLLEN, 1);
 	SEXP klass = PROTECT(R_data_class2(obj));
 	int nclass = length(klass);
 	if(!nclass)
@@ -1611,7 +1638,7 @@ attribute_hidden SEXP
 R_possible_dispatch(SEXP call, SEXP op, SEXP args, SEXP rho,
 		    Rboolean promisedArgs)
 {
-    SEXP fundef, value, mlist=R_NilValue, s, a, b, suppliedvars;
+    SEXP fundef, value, mlist=R_NilValue, s, a, b;
     int offset;
     prim_methods_t current;
     offset = PRIMOFFSET(op);
@@ -1632,18 +1659,19 @@ R_possible_dispatch(SEXP call, SEXP op, SEXP args, SEXP rho,
 	current = prim_methods[offset]; /* as revised by do_set_prim_method */
 	UNPROTECT(1);
     }
+    fundef = prim_generics[offset];
     mlist = prim_mlist[offset];
+    if(!fundef || TYPEOF(fundef) != CLOSXP)
+	error(_("primitive function \"%s\" has been set for methods but no generic function supplied"),
+	      PRIMNAME(op));
     if(mlist && !isNull(mlist)
        && quick_method_check_ptr) {
 	value = (*quick_method_check_ptr)(args, mlist, op);
-	if(isPrimitive(value))
-	    return(NULL);
-	if(isFunction(value)) {
-            if (inherits(value, "internalDispatchMethod")) {
-                return(NULL);
-            }
-            PROTECT(suppliedvars = list1(mkString(PRIMNAME(op))));
-            SET_TAG(suppliedvars, R_dot_Generic);
+	if (isFunction(value)) {
+	    if (TYPEOF(value) != CLOSXP ||
+	        inherits(value, "internalDispatchMethod"))
+		return(NULL);
+	    SEXP suppliedvars = PROTECT(createS4Vars(fundef, value));
 	    /* found a method, call it with promised args */
 	    if(!promisedArgs) {
 		PROTECT(s = promiseArgs(CDR(call), rho));
@@ -1651,8 +1679,7 @@ R_possible_dispatch(SEXP call, SEXP op, SEXP args, SEXP rho,
 		for (a = args, b = s; a != R_NilValue; a = CDR(a), b = CDR(b))
 		    IF_PROMSXP_SET_PRVALUE(CAR(b), CAR(a));
 		value =  applyClosure(call, value, s, rho, suppliedvars, TRUE);
-		UNPROTECT(2);
-		return value;
+		UNPROTECT(1);
 	    } else {
 		/* INC/DEC of REFCNT needed for non-tracking args */
 		for (SEXP a = args; a != R_NilValue; a = CDR(a))
@@ -1661,16 +1688,12 @@ R_possible_dispatch(SEXP call, SEXP op, SEXP args, SEXP rho,
 				     suppliedvars, FALSE);
 		for (SEXP a = args; a != R_NilValue; a = CDR(a))
 		    DECREMENT_REFCNT(CAR(a));
-                UNPROTECT(1);
-                return value;
-            }
+	    }
+	    UNPROTECT(1);
+	    return value;
 	}
 	/* else, need to perform full method search */
     }
-    fundef = prim_generics[offset];
-    if(!fundef || TYPEOF(fundef) != CLOSXP)
-	error(_("primitive function \"%s\" has been set for methods but no generic function supplied"),
-	      PRIMNAME(op));
     /* To do:  arrange for the setting to be restored in case of an
        error in method search */
     if(!promisedArgs) {
@@ -1853,6 +1876,21 @@ SEXP asS4(SEXP s, Rboolean flag, int complete)
 {
     if(flag == IS_S4_OBJECT(s))
 	return s;
+    if(flag) {
+	/* These are never duplicated, so the flag would be set for every
+	   use in the session.  Not an error as methods:::.InitBasicClasses()
+	   and setClass() pass such objects as class prototypes. */
+	switch(TYPEOF(s)) {
+	case NILSXP:
+	case SYMSXP:
+	case BUILTINSXP:
+	case SPECIALSXP:
+	case CHARSXP:
+	    return s;
+	default:
+	    break;
+	}
+    }
     PROTECT(s);
     if(MAYBE_SHARED(s)) {
 	s = shallow_duplicate(s);

@@ -1,5 +1,5 @@
 #  File src/library/base/R/datetime.R
-#  Part of the R package, https://www.R-project.org
+#  Part of R, https://www.R-project.org
 #
 #  Copyright (C) 1995-2026 The R Core Team
 #
@@ -18,6 +18,14 @@
 
 Sys.time <- function() .POSIXct(.Internal(Sys.time()))
 
+## Reproducible builds: prefer SOURCE_DATE_EPOCH over the default
+## wall-clock time and over build-time file mtimes.  The timestamps
+## are serialized into the lazy-load databases of installed packages.
+t_or_Sys.time <- function(t = Sys.getenv("SOURCE_DATE_EPOCH"))
+    if(nzchar(t)) .POSIXct(as.numeric(t), "UTC") else Sys.time()
+
+
+
 ### Extensively rewritten for R 3.4.4
 ### There is no portable way to find the system timezone by location.
 ### For some ideas (not all accurate) see
@@ -33,6 +41,7 @@ Sys.time <- function() .POSIXct(.Internal(Sys.time()))
 ### For bootstrapping, it must be simple if TZ is set.
 Sys.timezone <- function(location = TRUE)
 {
+
     if(!location)
         .Deprecated(msg = "Sys.timezone(location = FALSE) is defunct and ignored")
 
@@ -1658,9 +1667,33 @@ rep.difftime <- function(x, ...)
 ## Added in 4.2.0.
 
 as.vector.POSIXlt <- function(x, mode = "any")
-    as.vector(as.list(x), mode)
+{
+    if (mode == "any" || mode == "list")
+        as.list.POSIXlt(x)
+    else if (mode == "character")
+        as.character.POSIXt(x)
+    else as.vector(unclass(as.POSIXct(x)), mode)
+}
 
 ## Added in 4.3.0.
 
 balancePOSIXlt <- function(x, fill.only=FALSE, classed=TRUE)
     .Internal(balancePOSIXlt(x, fill.only, classed))
+
+## Added in 4.7.0.
+
+as.vector.POSIXct <- function (x, mode = "any")
+{
+    if (mode == "list")
+        as.list.POSIXct(x)
+    else if (mode == "character")
+        as.character.POSIXt(x)
+    else as.vector(unclass(x), mode)
+}
+
+as.vector.difftime <- function (x, mode = "any")
+{
+    if (mode == "list")
+        as.list.difftime(x)
+    else as.vector(unclass(x), mode)
+}

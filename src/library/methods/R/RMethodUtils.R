@@ -118,6 +118,7 @@
         ## pre 2.11.0 methods <- MethodsList(name, fdefault)
     }
     value@default <- fdefault # pre 2.11.0 methods
+    if (!useMTable()) # when method table dispatch is turned off
     assign(".Methods", fdefault, envir = ev) ## ? why
     .setupMethodsTables(value, TRUE)
     value@skeleton <- generic.skeleton(f, fdef, fdefault)
@@ -187,6 +188,7 @@ makeGeneric <-
             fdefault@generic <- value@generic
         ## pre 2.11.0 methods <- MethodsList(name, fdefault)
 ###--------
+    if (!useMTable()) # when method table dispatch is turned off
     assign(".Methods", fdefault, envir = ev)
     slot(value, "default", FALSE) <- fdefault
     slot(value, "skeleton", FALSE) <- generic.skeleton(f, fdef, fdefault)
@@ -339,6 +341,7 @@ rematchDefinition <- function(definition, generic, mnames, fnames, signature)
     if(!added && keepsDots) {
         ## the formal args of the method must be identical to generic
         formals(definition) <- formals(generic)
+        attr(body(definition), "srcref") <- NULL
         return(definition)
     }
     dotsPos <- match("...", fnames)
@@ -855,8 +858,10 @@ cacheMetaData <-
         packages <- c(packages, attr(others, "package"))
     }
     ## check for duplicates
-    dups <- duplicated(generics) & duplicated(packages)
-    generics <- generics[!dups]
+    if (anyDuplicated(gp <- paste(generics, packages, sep = ":"))) {
+        generics <- generics[nd <- !duplicated(gp)]
+        packages <- packages[nd]
+    }
     for(i in seq_along(generics)) {
         f <- generics[[i]]
         fpkg <- packages[[i]]
@@ -890,11 +895,11 @@ cacheMetaData <-
             fdef <- getGeneric(f, FALSE, searchWhere, fpkg)
         if(!is(fdef, "genericFunction"))
             next ## silently ignores all generics not visible from searchWhere
-        if(attach) {
+        if (attach)
             .cacheGeneric(f, fdef)
-        } else
-            .uncacheGeneric(f, fdef)
         methods <- .updateMethodsInTable(fdef, where, attach)
+        if (!attach && identical(fpkg, pkg))
+            .uncacheGeneric(f, fdef)
         cacheGenericsMetaData(f, fdef, attach, where, fdef@package, methods)
         if(.tr) message("--- done getting generic ", sQuote(f))
     }
@@ -939,7 +944,7 @@ cacheGenericsMetaData <- function(f, fdef, attach = TRUE,
 }
 
 setPrimitiveMethods <-
-  function(f, fdef, code, generic, mlist = get(".Methods", envir = environment(generic)))
+  function(f, fdef, code, generic, mlist)
     .Call(C_R_M_setPrimitiveMethods, f, fdef, code, generic, mlist)
 
 ### utility to turn ALL primitive methods on or off (to avoid possible inf. recursion)
@@ -1392,12 +1397,6 @@ metaNameUndo <- function(strings, prefix, searchForm = FALSE)
         value <- c(value, list(ev))
     }
     value
-}
-
-.genericAssign <- function(f, fdef, methods, where, deflt)
-{
-    ev <- environment(fdef)
-    assign(".Methods", methods, ev)
 }
 
 ## Mark the method as derived from a non-generic.
@@ -1939,8 +1938,8 @@ evalqOnLoad <- function(expr, where = topenv(parent.frame()), aname = "")
 ## a primitive or a function calling UseMethod()
 isS3Generic <- function(fdef) {
     switch(typeof(fdef),
-           "special" = FALSE,
-           "builtin" = TRUE,
-           ## otherwise:
-           "UseMethod" %in% .getGlobalFuns(fdef)) # from refClass.R
+           "special" =     , # rep, round, ...
+           "builtin" = TRUE, # c, trunc, ...
+           "closure" = "UseMethod" %in% .getGlobalFuns(fdef),
+           FALSE)
 }

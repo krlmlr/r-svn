@@ -455,6 +455,12 @@ AC_ARG_WITH([pcre1],
 [R_ARG_USE(pcre1)],
 [use_pcre1=no])
 
+## zstd
+AC_ARG_WITH([libzstd],
+[AS_HELP_STRING([--with-libzstd],[use zstd library if available @<:@yes@:>@])],
+[R_ARG_USE(libzstd)],
+[use_libzstd=yes])
+
 ## Aqua.
 AC_ARG_WITH([aqua],
 [AS_HELP_STRING([--with-aqua],[macOS only: use Aqua (if available) @<:@yes@:>@])],
@@ -693,6 +699,7 @@ AC_PROG_LN_S
 R_PROG_AR
 R_PROG_INSTALL
 
+AC_PROG_EGREP
 ## we would like a POSIX sed, and need one on Solaris
 AC_PATH_PROGS(SED, sed, /bin/sed, [/usr/xpg4/bin:$PATH])
 
@@ -702,7 +709,13 @@ AC_PATH_PROGS(WHICH, which, which)
 if test "${WHICH}" = which ; then
   ## needed to build and run R
   ## ends up hard-coded in the utils package
-  AC_MSG_ERROR([[which is required but missing]])
+  AC_MSG_ERROR(['which' is required but missing])
+fi
+
+## 'find' is needed for, e.g., --enable-R-framework and `make pdf`
+AC_CHECK_PROG(HAVE_FIND, find, yes, no)
+if test "${HAVE_FIND}" != yes ; then
+  AC_MSG_ERROR(['find' is required but missing])
 fi
 
 ## Make
@@ -2637,9 +2650,6 @@ R_TCLTK
 ## BSD networking.
 R_BSD_NETWORKING
 
-## XDR headers and library routines.
-R_XDR
-
 ## zlib headers and libraries.
 R_ZLIB
 
@@ -2649,8 +2659,13 @@ R_BZLIB
 ## LZMA headers and libraries from xz-utils
 R_LZMA
 
-## Zstd headers and libraries.
+## libzstd headers and libraries.
+if test "x$use_libzstd" = xyes; then
 R_ZSTD
+else
+# for completeness as R_ZSTD sets it
+have_zstd = no
+fi
 
 ## libdeflate headers and libraries.
 R_LIBDEFLATE
@@ -3113,7 +3128,6 @@ AC_CONFIG_FILES(
   src/extra/intl/Makefile
   src/extra/tre/Makefile
   src/extra/tzone/Makefile
-  src/extra/xdr/Makefile
   src/include/Makefile
   src/include/Rmath.h0
   src/include/R_ext/Makefile
@@ -3274,6 +3288,9 @@ fi
 if test "x$have_libdeflate" = xyes; then
   R_SH_VAR_ADD(r_external_libs, [libdeflate], [, ])
 fi
+if test "x$have_zstd" = xyes; then
+  R_SH_VAR_ADD(r_external_libs, [zstd], [, ])
+fi
 
 r_capabilities=
 r_no_capabilities=
@@ -3432,6 +3449,9 @@ if test "${ac_cv_sizeof_size_t}" = 4; then
 fi
 if test "${USE_INCLUDED_LIBINTL}" = "yes"; then
   AC_MSG_WARN([Using the bundled libintl is deprecated.])
+fi
+if test -z "${r_cv_prog_cc_m}"; then
+  AC_MSG_WARN([No way was found to determine C dependencies, so incremental builds may be incomoplete.])
 fi
 
 

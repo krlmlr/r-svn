@@ -126,7 +126,7 @@ grid.place <- function(gPath, grob,
                        redraw=TRUE) {
   grid.set(gPath,
            placeGrob(grid.get(gPath), grob, row, col),
-           redraw)
+           redraw=redraw)
 }
 
 # ... for a grob description
@@ -246,7 +246,7 @@ mod.dims <- function(dim, dims, index, new.index, nindex, force) {
     else if (index == nindex)
       dims <- unit.c(dims, dim)
     else
-      dims <- unit.c(dims[1L:(index-1)], dim, dims[index:nindex])
+      dims <- unit.c(dims[1L:(index-1)], dim, dims[index:(nindex-1)])
   # Otherwise, if force=TRUE, we override previous width/heights for the
   # row/col, otherotherwise, the width/height of the existing row/col
   # is the maximum of the previous width/height and the new width/height
@@ -308,8 +308,8 @@ grid.pack <- function(gPath, grob, redraw=TRUE,
                     row, row.before, row.after,
                     col, col.before, col.after,
                     width, height, force.width, force.height,
-                    border),
-           redraw)
+                    border, dynamic),
+           redraw=redraw)
 }
 
 packGrob <- function(frame, grob,

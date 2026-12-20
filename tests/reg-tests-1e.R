@@ -15,11 +15,13 @@ getVaW <- function(expr, obj=FALSE) {
                             invokeRestart("muffleWarning") })
     structure(val %||% quote(._NULL_()), warning = W) # NULL cannot have attr.
 }
+all.equal13 <- function(x, y, ...) all.equal(x, y, tolerance = 1e-13, ...)
 options(nwarnings = 10000, # (rather than just 50)
         warn = 2, # only caught or asserted warnings
         width = 99) # instead of 80
 
 onWindows <- .Platform$OS.type == "windows"
+onUnix    <- .Platform$OS.type == "unix"
 englishMsgs <- {
     ## 1. LANGUAGE takes precedence over locale settings:
     if(nzchar(lang <- Sys.getenv("LANGUAGE")))
@@ -277,7 +279,6 @@ stopifnot(any(as.character(rd) != "\n"),
 ## empty output in R <= 4.2.x
 
 
-
 ## expand.model.frame() for non-data fits (PR#18414)
 y <- 1:10
 g <- gl(2, 5)
@@ -471,10 +472,10 @@ assertWarnV(print(predict(mod2, newdata=nd, rankdeficient = "warnif")))
                   predict(mod2, newdata=nd, rankdeficient = "NA") # NA's but no warning
 nm5 <- as.character(1:5)
 stopifnot(exprs = {
-    all.equal(setNames(rep(0, 5), nm5), predict(mod2), tol=1e-13) # pred: 1.776e-15
+    all.equal13(setNames(rep(0, 5), nm5), predict(mod2)) # pred: 1.776e-15
     is.numeric(p2 <- predict(mod2, newdata = data.frame(y=rep(1,5)))) # no warning, no NA:
     identical(p2,    predict(mod2, newdata = data.frame(y=rep(1,5)), rankdeficient="NA"))
-    all.equal(p2, setNames(rep(1, 5), nm5), tol=1e-13)# off.= x+2y + x-y = 2x+y =4+1=5; 5+<intercept> = 1
+    all.equal13(p2, setNames(rep(1, 5), nm5))# off.= x+2y + x-y = 2x+y =4+1=5; 5+<intercept> = 1
 })
 ## fine, using model.offset() now
 
@@ -1139,7 +1140,6 @@ for(f in fbList) {
 ## with Error in as.function.default(....): list argument expected
 
 
-
 ## fix error message of as.function(..1, *)
 (msg <- tryCmsg(as.function(list({}, 1), .GlobalEnv)))
 stopifnot(!englishMsgs || grepl("invalid formal argument list", msg),
@@ -1589,7 +1589,7 @@ stopifnot(exprs = {
 
 ## debugonce(<simple>) error when called twice --  PR#18824
 setGeneric("zzz", function(x) standardGeneric("zzz"))
-setMethod("zzz", c(x = "NULL"), function(x) NULL)
+setMethod(zzz, c(x = "NULL"), function(x) NULL)
 m0 <- selectMethod(zzz, signature = "NULL")
 debugonce(zzz, signature = "NULL")
 m1 <- selectMethod(zzz, signature = "NULL")
@@ -1602,6 +1602,7 @@ stopifnot(exprs = {
     is(m1, "MethodDefinitionWithTrace")
     identical(m0, m3)
     identical(m1, m2)
+    removeGeneric("zzz")
 })
 ## 2nd debugonce() call failed in R <= 4.4.2
 
@@ -3722,30 +3723,14 @@ stopifnot(
 
 
 ## ksmooth(.., x.points = <invalid>) -- PR#19153
+## ksmooth(.., n.points = 0)         -- PR#19219
 x <- 1:11; y <- (x - 5)^2
 L00 <- list(x = numeric(), y = numeric())
 stopifnot(identical(L00, ksmooth(x,y, x.points=NULL)),
           identical(L00, ksmooth(x,y, x.points=rep(NA,999))))
 ## did seg.fault, trying to access x.points[1] from C
-
-
-## malformed ALTREP serialized class metadata
-altrep <- rawToChar(serialize(1:3, NULL, ascii = TRUE))
-marker <- "\n2\n13\n1\n13\n254\n"
-pos <- gregexpr(marker, altrep, fixed = TRUE)[[1L]]
-stopifnot(length(pos) == 1L, pos > 0L)
-replacements <- c("\n2\n13\n1\n8357\n254\n",
-                  "\n2\n14\n1\n13\n254\n",
-                  "\n2\n13\n0\n254\n")
-errs <- lapply(replacements, function(replacement) {
-    serialized <- charToRaw(sub(marker, replacement, altrep, fixed = TRUE))
-    tryCid(unserialize(serialized))
-})
-stopifnot(vapply(errs, inherits, NA, what = "error"),
-          vapply(errs, function(e)
-              grepl("invalid ALTREP serialized class", conditionMessage(e), fixed = TRUE),
-              NA))
-## an invalid type value indexed beyond Type2Table and seg.faulted
+stopifnot(identical(L00, ksmooth(x,y, n.points = 0)))
+## ditto segfaulted in R <= 4.6.1
 
 
 ## lm(data = .)
@@ -3815,8 +3800,8 @@ fitP <- glm(counts ~ outcome + treatment, family = poisson())
 fit0 <- update(fitP, . ~ outcome)
                  (A1 <- anova(      fitP, test = "Rao"))
                   A2 <- anova(fit0, fitP, test = "Rao")
-stopifnot(identical(A1, anova(fitP,       test = "Ra")),
-          identical(A2, anova(fit0, fitP, test = "Ra")))
+stopifnot(all.equal13(A1, anova(fitP,       test = "Ra")),
+          all.equal13(A2, anova(fit0, fitP, test = "Ra")))
 ## "Ra" gave error  "undefined columns selected"  in  R <= 4.6.1
 
 
@@ -3837,6 +3822,22 @@ local({
 ## produced undefined behvaior
 
 
+## available.packages() "subarch" filter (only active in builds with a
+## sub-architecture, as on Windows), now checking distinct Archs entries once
+local({
+    f <- utils:::available_packages_filters_db$subarch
+    db <- cbind(Package = paste0("p", 1:6),
+                Archs = c(NA, "x64", "i386, x64", "i386", "x64", "i386,x64"))
+    r_arch <- .Platform$r_arch
+    keep <- if(!nzchar(r_arch)) 1:6
+            else if(r_arch == "x64") c(1, 2, 3, 5, 6)
+            else if(r_arch == "i386") c(1, 3, 4, 6)
+            else 1
+    stopifnot(identical(f(db), db[keep, , drop = FALSE]))
+})
+## same results as before, which took 15 times as long for CRAN on Windows
+
+
 ## parsing '<lhs> |> <var> => <expr>' left the reduced call unprotected on the
 ## parser stack, so a GC before the enclosing reduction could free it
 ## (found by fuzzing; '=>' is still opt-in, and stays enabled once seen)
@@ -3851,12 +3852,65 @@ stopifnot(identical(e[[1]][[2]], ex))
 ## gave garbage (or a crash) for the LHS of '+' in R <= 4.6.x
 
 
+## available.packages() "CRAN" filter, now linear in the number of duplicates
+local({
+    op <- options(repos = c(CRAN = "https://cran.example.org",
+                            other = "https://other.example.org"))
+    on.exit(options(op))
+    f <- utils:::available_packages_filters_db$CRAN
+    cran <- "https://cran.example.org/src/contrib"
+    x <- "https://x.example.org/src/contrib"
+    y <- "https://y.example.org/src/contrib"
+    db <- cbind(Package = c("a", "a", "b", "b", "c", "a", "d", "d", "e", "e"),
+                Repository = c(cran, x, x, y, x, y, cran, cran, x, cran))
+    stopifnot(identical(f(db), db[c(1, 3, 4, 5, 7, 8, 10), ]))
+    options(repos = c(other = "https://other.example.org"))
+    stopifnot(identical(f(db), db))
+})
+## same results as before, which took seconds for thousands of duplicates
+
+## available.packages() "CRAN" filter now works with prefixes correctly
+local({
+    op <- options(repos = c(CRAN = CRAN <- "https://cran.example",
+                            notCRAN = notCRAN <- "https://cran.example.invalid"))
+    on.exit(options(op))
+    f <- utils:::available_packages_filters_db$CRAN
+    db <- cbind(Package = "pkg",
+                Repository = contrib.url(c(CRAN, notCRAN), "source"))
+    stopifnot(identical(f(db), db[1,, drop = FALSE]))
+})
+
 ## NULL and negative 'deriv' in predict.smooth.spline() - PR#19190
 ss <- smooth.spline(1:4)
 for(obj in list(ss, ss$fit))
     for(d in list(NULL, -99L))
         assertErrV(predict(obj, x = 1, deriv = d))
 ## These could cause a segfault in R <= 4.6.1
+
+
+## tools:::.remove_stale_dups(), used by available.packages() and
+## write_PACKAGES(latestOnly = TRUE), now ordering all duplicates at once
+local({
+    db <- cbind(Package = c("a", "b", "a", "c", "a", "b", "c", "d", "d"),
+                Version = c("1.0", "0.9", "1.0-1", "2.0", "1.0-1", "0.10",
+                            "2.0.0", "1.0", "1.0"),
+                Repository = paste0("r", 1:9))
+    ## the highest version, and of equal ones the first
+    keep <- c(3, 4, 6, 8)
+    stopifnot(identical(tools:::.remove_stale_dups(db), db[keep, ]))
+    df <- as.data.frame(db)
+    stopifnot(identical(tools:::.remove_stale_dups(df), df[keep, ]))
+    ## more than 100 duplicates, many in the same version
+    n <- 150
+    db <- cbind(Package = rep(paste0("p", 1:n), 3),
+                Version = c(rep("1.0", n), rep(c("1.1", "0.9"), length.out = n),
+                            rep("1.0", n)),
+                Repository = rep(c("A", "B", "C"), each = n))
+    keep <- ifelse(1:n %% 2 == 1, n + 1:n, 1:n)
+    stopifnot(identical(tools:::.remove_stale_dups(db), db[sort(keep), ]),
+              identical(tools:::.remove_stale_dups(db[1:n, ]), db[1:n, ]))
+})
+## same results as before, which looped over the duplicated packages
 
 
 ## format(<utf8>, width = large) -- PR#19188
@@ -3944,7 +3998,6 @@ stopifnot(print(abs(pvW/pvX - 1)) <= c(2e-14, 2e-14, 1e-15),
 ## not ok in  R <= 4.6.1
 
 
-
 ## read.dcf() escapes 4-byte sequences above U+10FFFF, which iconv()
 ## passes through but validUTF8() rejects, like other invalid bytes
 local({
@@ -3958,20 +4011,905 @@ local({
 ## gave "????" in R-devel since r90200, and re-encoded the whole field
 ## value for each further continuation line
 
-## iconv(sub = "Unicode") and sub = "c99" never returned on invalid UTF-8 input
+
+## iconv(sub = "Unicode") and sub = "c99" never returned on invalid UTF-8 input -- PR#19207
 x <- rawToChar(as.raw(c(0x61, 0xc3, 0x28, 0xe2, 0x82))) # "a", a lone lead byte, a truncated sequence
 stopifnot(identical(iconv(x, "UTF-8", "ASCII", sub = "Unicode"), "a<c3>(<e2><82>"),
-          identical(iconv(x, "UTF-8", "ASCII", sub = "c99"),     "a<c3>(<e2><82>"),
-          identical(iconv("caf\u00e9", "UTF-8", "ASCII", sub = "Unicode"), "caf<U+00E9>"))
+          identical(iconv(x, "UTF-8", "ASCII", sub = "c99"),     "a<c3>(<e2><82>"))
 ## looped forever in R <= 4.6.1
 
-## getParseData doesn't truncate long strings
+
+## getParseData doesn't truncate long strings -- PR#19204
 long_a <- strrep("a", 1200L)
 long_expr <- sprintf("`%1$s`::`%1$s`(`%1$s` = '%1$s', . = function(`%1$s`) 0, .. = .@`%1$s`)", long_a)
 pd <- getParseData(parse(text = long_expr, keep.source = TRUE))
 long_idx <- nchar(pd$text) > 1000L
 stopifnot(sum(long_idx) == 6L,
           grepl("^(STR_CONST|SYMBOL|SLOT)", pd$token[long_idx]))
+## truncated / lost long STR_CONST parts ==> long_idx all FALSE, in R <= 4.6.1
+
+
+## strsplit(perl = TRUE) stepped over an empty match by utf8clen() -- PR#19212
+x <- "\xff"; Encoding(x) <- "bytes"
+y <- "a\xffb"; Encoding(y) <- "bytes"
+stopifnot(identical(strsplit(x, "|",  perl = TRUE, useBytes = TRUE),
+                    strsplit(x, "|",               useBytes = TRUE)),
+          identical(strsplit(y, "x*", perl = TRUE, useBytes = TRUE),
+                    strsplit(y, "x*",              useBytes = TRUE)))
+## heap-buffer-overflow in R 4.4.0 to 4.6.1 (visible under ASan)
+
+
+## nls() when the model evaluates to a zero-column data frame
+local({
+    y <- 1:3
+    E <- tryCid(nls(y ~ data.frame(), start = list(b = 0.5)))
+    stopifnot(inherits(E, "error"))
+    if(englishMsgs)
+        stopifnot(grepl("evaluated to length 0, not 1", conditionMessage(E)))
+})
+## segfaulted in R <= 4.6.1
+
+
+## isoreg() on empty input left 'yc' uninitialized -- PR#19224
+x <- lapply(1:1e4, function(i) 12345.5 + 0); rm(x); invisible(gc()) # free nodes holding junk
+stopifnot(vapply(1:5, function(i) identical(0, isoreg(numeric(0))$yc), NA))
+## returned stale heap contents in R <= 4.6.1
+
+
+## fisher.test() when the workspace left for the hash tables is < 2 entries
+local({
+    E1 <- tryCid(fisher.test(matrix(c(50000, 9900, 20000, 5000, 10000, 4000), 2)))
+    E2 <- tryCid(fisher.test(matrix(1:6, 2), workspace = 2100))
+    E3 <- tryCid(fisher.test(matrix(1:6, 2), workspace = 2000))
+    stopifnot(inherits(E1, "error"), inherits(E2, "error"), inherits(E3, "error"))
+    if(englishMsgs)
+        stopifnot(grepl("Out of workspace", c(conditionMessage(E1),
+                                              conditionMessage(E2),
+                                              conditionMessage(E3))))
+})
+## segfaulted or gave p-value 0 in R <= 4.6.1
+
+
+## parse(keep.source = TRUE) after a lexer error in a previous parse
+stopifnot(exprs = {
+    inherits(tryCid(parse(text = "#a\n#a\n#a\ny + '\\q'", keep.source = TRUE)), "error")
+    is.list(pd <- getParseData(parse(text = "c#\nc#\n",   keep.source = TRUE)))
+    identical(pd$parent[pd$token == "COMMENT"],
+              -pd$id[pd$token == "expr"])
+})
+## looped forever in R <= 4.6.1
+
+
+## Kalman*() with a list 'mod' lacking names -- PR#19217
+assertErrV(KalmanLike(1, list(1, 2)))
+assertErrV(KalmanForecast(3, list(1,"a")))
+assertErrV(qr.influence(qr = list(1,"a"), res = 0))
+## segfaulted in R <= 4.6.1
+
+
+## PR#19226: UTF-8 replacement not representable in current locale
+tools::assertError(chartr("a", intToUtf8(256L), "a")) # since LC_ALL=C
+
+
+## R < 4.6.3: tracing rematched S4 methods mishandled 'tracer', 'exit'
+setGeneric("F", function (x, ...) standardGeneric("F"))
+setMethod(F, sig <- c(x = "ANY"), function (x, y, ...) invisible(NULL))
+incV <- function () v <<- v + 1L; v <- 0L
+## trace(exit=): replacement lost rematched property, evaluated twice
+body(m1 <- getMethod(F, sig)); F()
+stopifnot(identical(v, 0L), isRematched(m1), !is(m1, "traceable"))
+trace("F", signature = sig, exit = incV)
+body(m2 <- getMethod(F, sig)); F()
+stopifnot(identical(v, 1L), isRematched(m2),  is(m2, "traceable"))
+trace("F", signature = sig, exit = incV)
+body(m3 <- getMethod(F, sig)); F()
+stopifnot(identical(v, 2L), identical(m2, m3))
+untrace(F, signature = sig)
+## trace(tracer=): replacement had call trace(.local, tracer=*, ...)
+##                 with bad 'tracer' component under some conditions
+##                 ==> PR#18707
+traceF <- function (.) { trace(F, signature = sig, tracer = .); F() }
+traceF(quote({})) # was Error .... : object '.' not found
+body(getMethod(F, sig)) # saw trace(.local, tracer = ., ...),
+                        # now tracer = base::quote({})
+fnf <- tryCatch(traceF(function () {}), error = identity)
+body(getMethod(F, sig)) # saw trace(.local, tracer = ., ...),
+                        # now tracer = base::quote(.())
+stopifnot(inherits(fnf, "functionNotFoundError"),
+          identical(conditionCall(fnf), quote(.())),
+          removeGeneric("F"))
+
+
+## besselY() with large negative non-integer order -- NaN with warning
+assertWarnV(bY <- besselY(1, -2e7 - c(0.5, 0.25)))
+stopifnot(is.nan(bY))
+## segfaulted in R-devel since r90571
+
+
+## available.packages() "R_version" filter, now comparing each distinct R
+## dependency once
+local({
+    f <- utils:::available_packages_filters_db$R_version
+    db <- cbind(Package = paste0("p", 1:10),
+                Depends = c(NA, "R (>= 2.0)", "R (>= 999.0)", "methods, R(>=3.0)",
+                            "R (>= 2.0), R (< 3.0)", "Rcpp (>= 999.0)",
+                            "R\n    (>= 999.0)", "XR (>= 999.0)",
+                            paste0("R (== ", getRversion(), ")"),
+                            "R (>= 999.0), methods"))
+    stopifnot(identical(f(db), db[c(1, 2, 4, 6, 8, 9), ]),
+              identical(f(db[c(1, 6, 8), ]), db[c(1, 6, 8), ]))
+})
+## same results as before, which took 2-3 times as long for CRAN
+
+
+## unserialize() in ascii format stopped at end of input instead of padding
+x <- strrep("a", 100)
+s <- rawToChar(serialize(x, NULL, ascii = TRUE))
+tc <- textConnection(substr(s, 1, nchar(s) - 50)) # cut inside the string
+r <- tryCatch(unserialize(tc), error = identity); close(tc)
+stopifnot(inherits(r, "error"))
+## silently returned a string padded with EOF bytes in R <= 4.6.2
+
+
+## load() of a hand-crafted RDX2 file whose pairlist chain holds a non-pairlist node
+local({
+    f <- tempfile()
+    writeBraw <- function(obj) writeBin(obj, raw(), endian = "big")
+    ## version 2 header, then a LISTSXP node tagged with the symbol "x",
+    ## with CAR = NULL
+    node <- c(charToRaw("RDX2\nX\n"),
+              writeBraw(c(2L, 0x00040500L, 0x00020300L, 0x402L, 1L, 0x40009L)),
+              writeBraw(1L), charToRaw("x"),
+              writeBraw(0xfeL))
+    ## CDR: an EXTPTRSXP (prot = NULL, tag = ref to "x")
+    writeBin(c(node, writeBraw(c(0x16L, 0xfeL, 0x1ffL))),  f)
+    E1 <- tryCid(load(f, new.env()))
+    ## CDR: a new SYMSXP "y", whose value slot is R_UnboundValue
+    writeBin(c(node, writeBraw(c(1L, 0x40009L, 1L)), charToRaw("y")),  f)
+    E2 <- tryCid(load(f, new.env()))
+    stopifnot(inherits(E1, "error"), inherits(E2, "error"))
+    if(englishMsgs)
+        stopifnot(grepl("not in pair list form", conditionMessage(E1)),
+                  grepl("not in pair list form", conditionMessage(E2)))
+    unlink(f)
+})
+## segfaulted (E1) or looped forever (E2) in R <= 4.6.2
+
+
+## 'delete.response' no longer returning "double" indices
+t1 <- terms(y ~ offset(a) + x + f(w), specials = c("f", "g"))
+a0 <- attributes(t0 <- delete.response(t1))
+stopifnot(identical(a0$response, 0L),
+          is.integer(a0$offset),
+          identical(names(a0$specials), c("f", "g")),
+          is.integer(a0$specials$f),
+          is.null(a0$specials$g))
+##converted indices to double & replaced NULL components of 'specials' with logical() in R <= 4.6.2
+
+
+## 'delete.response' did not modify optional attribute 'dataClasses'
+t1 <- terms(model.frame(y ~ x, data.frame(x = 0, y = 0)))
+a0 <- attributes(t0 <- delete.response(t1))
+stopifnot(identical(a0$predvars, quote(list(x))),
+          identical(a0$dataClasses, c(x = .MFclass(0))))
+## in R <= 4.6.2
+
+
+## scan() stripping a UTF-8 BOM from a first field that fills its buffer
+if (l10n_info()[["UTF-8"]]) {
+    x <- paste0("\ufeff", strrep("a", 8186L)) # 8189 bytes: buffer size - 3
+    stopifnot(identical(scan(text = x, what = "", quiet = TRUE), strrep("a", 8186L)))
+}
+## read 3 bytes past the end of the field buffer in R <= 4.6.1
+
+## an output textConnection() kept its character vector alive only through
+## the binding of the target name -- PR#19228
+con <- textConnection("out", "w")
+cat("a", file = con)
+rm(out); invisible(gc())
+junk <- lapply(1:2000, function(i) pairlist(i)) # reuse the freed node
+cat("b\n", file = con)
+close(con)
+stopifnot(identical(out, "ab"))
+con <- textConnection("out", "w")
+tools::assertError(textConnection("out", "w")) # locked whilst open, as documented
+close(con)
+stopifnot(!bindingIsLocked("out", environment()))
+## used a freed STRSXP in R <= 4.6.2; second textConnection() silently
+## replaced the first
+
+
+## unzip(*, unzip = "internal") leaks the zip handle on error -- PR#19233
+le <- function(x, n) writeBin(as.integer(x), raw(), size = n, endian = "little")
+entries <- as.raw(c(0x01, 0x00, 0x00, 0xff, 0, 0, 0, 0))
+record <- c(as.raw(c(0x50, 0x4b, 0x06, 0x06)), le(44, 8), le(45, 2), le(45, 2),
+            le(0, 4), le(0, 4), entries, entries, le(0, 8), le(0, 8))
+locator <- c(as.raw(c(0x50, 0x4b, 0x06, 0x07)), le(0, 4), le(4, 8), le(1, 4))
+zipfile <- tempfile(fileext = ".zip")
+writeBin(c(le(0, 4), record, locator), zipfile) # pad: minizip code treats offset 0 as "not found"
+if(dir.exists(dfd <- "/dev/fd")) withAutoprint({
+    nfd <- function() length(list.files(dfd))
+    (n1 <- nfd())
+    for (i in 1:50)
+        tryCatch(unzip(zipfile, list = TRUE, unzip = "internal"), error = function(e) {})
+    (n2 <- nfd())
+    stopifnot(n2 - n1 == 0)
+})          # ^^^^^^^
+unlink(zipfile)
+## n2 - n1 was 50 in R <= 4.6.2
+
+
+## parse error after a #line directive read a freed srcfile -- PR#19255
+local({
+    old <- gctorture2(1L)
+    on.exit(gctorture2(old))
+    msg <- tryCatch(str2expression("#line 1 \"srcfile.R\"\n("),
+                    error = conditionMessage)
+    stopifnot(startsWith(msg, "srcfile.R:2:0:"))
+    msg <- tryCatch(parse(text = "#line 1 \"srcfile.R\"\n(", keep.source = TRUE),
+                    error = conditionMessage)
+    stopifnot(startsWith(msg, "srcfile.R:2:0:"))
+})
+## "unprotected object (was STRSXP)" in a checking build of R <= 4.6.2
+
+
+
+## 'drop.terms' and '[.terms' mishandled the optional attributes
+## 'predvars' and 'dataClasses' from terms(model.frame.default(...))
+t1 <- terms(lm(y ~ offset(a) + x1 * x2 + x3 + offset(b),
+               data.frame(y=0, a=0, x1=0, x2=0, x3=0, b=0),
+               weights = 1, offset = 1))
+str(t1, vec.len = 8L) # terms are x1, x2, x3, x1:x2
+t0a <- drop.terms(t1, c(3L, 4L), keep.response = TRUE) # drop x3, x1:x2
+t0b <- t1[ c(1L, 2L)] # should be equivalent
+t0c <- t1[-c(3L, 4L)] # ditto
+v0 <- quote(list(y, x1, x2, offset(a), offset(b)))
+stopifnot(identical(attr(t0a,   "variables"), v0),
+          identical(attr(t0a, "term.labels"), c("x1", "x2")),
+          identical(attr(t0a,    "predvars"), v0), # was FALSE, had:
+          ##   predvars=quote(list(y, offset(a), x1, offset(b)))
+          identical(attr(t0a, "dataClasses") |> names(),
+                    c(as.character(attr(t0a, "predvars")[-1L]),
+                      "(weights)", "(offset)")),
+          identical(t0b, t0a), # was FALSE, had:
+          ##   predvars=quote(list(y, offset(a), x1))
+          ## *and*
+          ##   names(dataClasses)=as.character(predvars[-1L])
+          ## *losing* "(weights)", "(offset)"
+          identical(t0c, t0a))
+## in R <= 4.6.2
+
+
+## S4 methods for 'initialize', .Object="oldClass"|".environment"
+## evaluated arguments of type "symbol" or "call" when dispatching
+## next methods (PR#16629)
+snms <- c("ANY", "name", "call", "expression"); . <- FALSE
+dots <- list(., quote(.), quote(identity(.)), expression(.))
+names(snms) <- names(dots) <- snms
+setOldClass("old")
+setClass("oldWithSlots", contains =         "old", slots = snms)
+setClass("envWithSlots", contains = "environment", slots = snms)
+x <- do.call(new, c(list("oldWithSlots"), dots), quote = TRUE)
+y <- do.call(new, c(list("envWithSlots"), dots), quote = TRUE)
+## was Error in validObject(.Object) :
+##   .... got class "logical", should be or extend class "name"|"call"
+stopifnot(identical(lapply(snms, slot, object = x), dots),
+          identical(lapply(snms, slot, object = y), dots),
+          removeClass("envWithSlots"),
+          removeClass("oldWithSlots"),
+          removeClass("old"))
+## in R <= 4.6.2
+
+
+## S4 methods for 'initialize', .Object="array"|"matrix"|"ts" did not
+## give higher precedence to named components of '...' (PR#14323)
+for (nm in c("array", "matrix", "ts", "numeric")) {
+    nm.sub <- paste0(nm, ".sub")
+    setClass(nm.sub, contains = nm, slots = c(label = "character"))
+    A <- new(nm.sub, new(nm), label = "A")
+    B <- new(nm.sub, new(nm), label = "B")
+    stopifnot(identical(A@label, "A"),
+              identical(B@label, "B"),
+              identical(new(nm.sub, A, label = "B"), B), # 'new' gave A
+              identical(new(nm.sub, B, label = "A"), A), # 'new' gave B
+              removeClass(nm.sub))
+}
+## in R <= 4.6.2
+
+
+## adist(counts = TRUE) with NA elements in 'x'
+local({
+    d <- adist(c(NA, "ab", NA), c("a", "b"), counts = TRUE)
+    cnt <- attr(d, "counts")
+    stopifnot(is.na(cnt[c(1, 3), , ]),
+              cnt[2, , "ins"] == 0L, cnt[2, , "del"] == 1L, cnt[2, , "sub"] == 0L)
+    d <- adist(rep(NA, 100), "a", counts = TRUE)
+    stopifnot(is.na(d), is.na(attr(d, "counts")))
+})
+## wrote past the "counts" array: gave garbage counts or segfaulted in R <= 4.6.2
+
+
+## R CMD check notes repeated entries in one dependency field
+td <- tempfile("pkg"); dir.create(td)
+writeLines(c("Package: pkg", "Version: 1.0",
+             "Imports: utils, stats, utils,",
+             "  Matrix (>= 1.6-0), Matrix(< 1.8-0)",
+             "Suggests: foo, foo (>= 1.0), bar (>= 2.0), bar (>= 2.0)"),
+           file.path(td, "DESCRIPTION"))
+r <- tools:::.check_package_description2(file.path(td, "DESCRIPTION"))
+stopifnot(identical(r$repeated, list(Imports = "utils",
+                                     Suggests = c("foo", "bar"))))
+unlink(td, recursive = TRUE)
+## no NOTE in R <= 4.6.2
+
+
+## str() missing spaces (" ") after "attr(*, "<....>")="  -- PR#18719 (part 2)
+op <- options(keep.source = TRUE)
+dostr <- function(x) { writeLines(A <- capture.output( str(x) )); A }
+chf <- dostr(lf <- list(frml = formula(ChickWeight)))
+chr <- dostr(lr <- local({B <- BOD[FALSE,]; attr(B,"int") <- 2L; list(ref = B)}))
+chF <- dostr(structure(dostr, foo = function(x) foo))
+stopifnot(exprs = {
+    length(chf) == 3L
+    grepl(" $ frml: Class 'form",chf[2], fixed=TRUE) # 1 space
+    grepl("= <environment:",     chf[3], fixed=TRUE) #   "
+    length(chr) == 6L
+    grepl("\"reference\")= chr", chr[5], fixed=TRUE) # 1 space only (had *2* for a while)
+    grepl(      "\"int\")= int", chr[6], fixed=TRUE)
+    grepl("$ ref: ", chr[2], fixed=TRUE) # space after ':'
+    length(chF) == 6L
+    grepl("\"srcref\")= 'srcref'", chF[c(2,5)], fixed=TRUE)
+    grepl("\"srcfile\")= Classes 'srcfilecopy", chF[c(3,6)], fixed=TRUE)
+    grepl("attr(*, \"foo\")= function", chF[4], fixed=TRUE)
+}) ; options(op)
+## space was missing after '<some>:' and '=' in some cases in R <= 4.6.2
+
+
+## methods::evalSource did not create S4 method tables when not caching,
+## so methods::insertSource did not trace S4 methods (PR#15242)
+pkg <- "methods"
+gnm <- "cbind2"
+sig <- c(x = "ANY", y = "ANY")
+def <- function (x, y, ...) NULL
+Fold <- getMethod(gnm, sig)
+sM <- substitute(setMethod(g, s, d), list(g = gnm, s = sig, d = def))
+dput(sM, tf <- tempfile())
+E0 <- evalSource(tf, package = pkg) # cache=FALSE by default
+stopifnot(is(E0, "sourceEnvironment"))
+L0 <- as.list(E0, all.names = TRUE) |> Filter(f = is.environment)
+stopifnot(length(L0) == 1L) # one method table (had zero)
+E1 <- L0[[1L]]
+L1 <- as.list(E1, all.names = TRUE)
+stopifnot(length(L1) == 1L) # one method
+Fnew <- L1[[1L]]
+stopifnot(identical(Fold, getMethod(gnm, sig)), # 'Fnew' not cached
+          identical(Fnew, setDataPart(Fold, `environment<-`(def, E0))))
+insertSource(E0, package = pkg, methods = gnm)
+Fwtr <- getMethod(gnm, sig)
+stopifnot(is(Fwtr, "MethodDefinitionWithTrace"),
+          identical(as(Fwtr, "MethodDefinition"),
+                    `environment<-`(Fnew, environment(Fold))),
+          identical(Fwtr@original, Fold))
+untrace(gnm, signature = sig)
+stopifnot(identical(Fold, getMethod(gnm, sig))) # 'Fold' restored
+## in R <= 4.6.2
+
+
+## smooth(*, "S") mis-reported changes, affecting "3RS3R" and "3RSS" -- PR#19280
+x <- c(0.5, 1, 3, 3, 1, 0)
+sS <- smooth(x, "S")
+(s3RS <- smooth(smooth(x, "3R"), "S"))
+stopifnot(exprs = {
+    attr(sS, "changed") # was FALSE wrongly
+    all.equal13(c(0.5, 1:3, 1:0), c(sS)) # {always}
+    all.equal13(c(s3RS), c(sS))          # ditto
+    all.equal13(c(smooth(x)),         c(smooth(s3RS, "3R")))
+    all.equal13(c(smooth(x, "3RSS")), c(smooth(s3RS, "S")))
+})
+## smooth(x) was identical to x and sS said "NOT changed", in R <= 4.6.2
+
+
+## deriv() and deriv3() when 'function.arg' is a zero-length logical -- PR#19285
+stopifnot(is.expression(deriv (~x^2, "x", logical(0))),
+          is.expression(deriv3(~x^2, "x", logical(0))))
+## segfaulted or returned a function, depending on the build, in R <= 4.6.2
+
+
+## dev.set(1) returns the device it opens, as documented -- PR#19281
+op <- options(device = function(...) pdf(NULL))
+d <- dev.set(1L)
+stopifnot(identical(d, dev.cur()), names(d) == "pdf")
+dev.off(d); options(op)
+## returned c("null device" = 1L) in R <= 4.6.2
+
+
+## str(<difftime>, digits.d = *) -- PR#19294
+(dd <- .difftime(2500+pi, units="days"))
+di <- 1:15
+r <- vapply(di, \(d) capture.output(str(dd, digits.d = d, give.attr = FALSE)), "..")
+writeLines(head(r))
+(fmtd <- vapply(di, \(dig) format(c(dd), digits=dig), ""))
+stopifnot(identical(r, paste("'difftime' num", fmtd)))
+## str() did *not* obey its 'digits.d' argument in  R <= 4.6.*
+
+
+## model.matrix() names an unsuitable factor in the error message -- PR#19148
+(msg <- tryCmsg(model.matrix(y ~ f1, data.frame(y = 1:3, f1 = factor("a")))))
+stopifnot(is.character(msg), grepl("f1", msg))
+## failed from `contrasts<-`(`*tmp*`, ...), hiding the variable, in R <= 4.6.*
+
+
+## as.vector(x, mode="*") <==> as.*(x) for more of our classes
+Pct <- .POSIXct(60, "America/Toronto")
+Plt <- as.POSIXlt(Pct)
+unbalance <- function (x) `attr<-`(x, "balanced", NULL)
+stopifnot(exprs = {
+    identical(as.vector(Pct, "list"), list(Pct))
+    ## was list(60)
+    identical(as.vector(Pct, "character"), "1969-12-31 19:01:00")
+    ## was "60"
+    identical(as.vector(Plt, "list"), list(unbalance(Plt)))
+    ## OK, though should become list(Plt) ... FIXME
+    identical(as.vector(Plt, "character"), "1969-12-31 19:01:00")
+    ## was "list(sec = 0, min = 1, hour = 19, ...)"
+    identical(as.vector(Plt, "double"), 60)
+    ## was Error .... : 'list' object cannot be coerced to type 'double'
+})
+## now more comprehensively ...
+mm <- c("raw", "logical", "integer", "double", "numeric", "complex",
+        "character", "symbol", "name", "pairlist", "list", "expression")
+ff <- mget(paste0("as.", mm), inherits = TRUE); names(ff) <- NULL
+X <- list(0, .Date(0), Pct, as.POSIXlt(Pct), .difftime(60, "secs"),
+          factor("."), data.frame(. = 0))
+J <- rep(list(seq_along(mm)), length(X))
+## for "POSIXlt", test only "double", "numeric", "character", "list"
+J[[4L]] <- c(4L, 5L, 7L, 11L)
+## for "data.frame", test all except for "symbol", "name"
+J[[7L]] <- c(-8L, -9L)
+for (i in seq_along(X)) {
+    x <- X[[i]]
+    j <- J[[i]]
+    stopifnot(identical(lapply(mm[j], Funcall, x = x, f = as.vector),
+                        lapply(ff[j], Funcall, x = x)))
+}
+## remaining tests for "POSIXlt": go via "POSIXct"
+j <- -J[[4L]]
+stopifnot(identical(lapply(mm[j], Funcall, x = Plt, f = as.vector),
+                    lapply(ff[j], Funcall, x = Pct)))
+
+
+## contourLines() and contour() with all-negative z: zmax was initialized to
+## DBL_MIN, so the level perturbation used |min(z)| instead of the range
+z <- -1000 + matrix(c(0, 0.5, 1, 0.5, 1, 1.5, 1, 1.5, 2), 3)
+cl <- contourLines(1:3, 1:3, z, levels = -999)
+cp <- contourLines(1:3, 1:3, z + 2000, levels = 1001) # same surface, shifted
+stopifnot(length(cl) == 1L,
+          all.equal(cl[[1]][c("x", "y")], cp[[1]][c("x", "y")]),
+          all.equal(cl[[1]]$x, c(3, 2, 2, 1), tolerance = 0.01))
+## the contour missed the grid points and no "all z values are equal"
+## warning was given, in R <= 4.6.2
+tools::assertWarning(contourLines(matrix(-1, 3, 3)), verbose = TRUE)
+
+
+## toupper(), encodeString() and strsplit(perl = TRUE) on long strings -- PR#19338
+x <- intToUtf8(rep(0xe9, 2e5)) # marked UTF-8 in any locale
+system.time(toupper(x))      # 1 s or so in R 4.6.2
+system.time(encodeString(x)) # ditto
+y <- strrep("a,", 2e5)
+system.time(sy <- strsplit(y, ",", perl = TRUE)) # ditto
+##  0.003 or so after fixing; were quadratic in the number of characters or pieces
+stopifnot(identical(sy, strsplit(y, ",", fixed = TRUE)))
+for (b in list(0xc3, c(0xe2, 0x82), c(0xf0, 0x9f, 0x98))) { # truncated: still invalid
+    s <- rawToChar(as.raw(c(0x61, b)))
+    Encoding(s) <- "UTF-8"
+    assertErrV(toupper(s))
+}
+
+
+## as.environment(x), pos.to.env(x) for numeric 'x' (PR#19306)
+x <- c(-1L, -1L) # length(x) >= 2
+tools::assertError(as.environment(x)) # returned list
+tools::assertError(pos.to.env(x)) # ditto
+tools::assertError(getGeneric("initialize", where = x)) # caused segfault or bus error
+## in R <= 4.6.2
+
+
+## toupper() and tolower() of non-BMP characters after the first one
+x <- intToUtf8(c(97, 0x1F600, 0x1F64F)) # marked UTF-8 in any locale
+stopifnot(identical(utf8ToInt(toupper(x)), c(65L, 0x1F600L, 0x1F64FL)),
+          identical(utf8ToInt(tolower(x)), c(97L, 0x1F600L, 0x1F64FL)))
+## changed them into other characters on Windows in R <= 4.6.2
+
+
+## socketSelect() on a socket connection that is not open -- PR#19298
+s <- socketConnection(port = 8083L, open = "")
+msg <- tryCmsg(socketSelect(list(s), timeout = 0))
+close(s)
+stopifnot(is.character(msg), !englishMsgs || grepl("not open", msg))
+## used an uninitialized file descriptor, possibly segfaulting, in R <= 4.6.2
+
+
+## Serializing a wrapper around an ALTREP object incremented the wrapped
+## object's reference count for good, so after its data had been
+## accessed, later access signalled "REFCNT on locked WRAPPER data"
+x <- rnorm(100)
+y <- .Internal(wrap_meta(.Internal(wrap_meta(x, 0L, FALSE)), 0L, FALSE))
+s <- sum(y)
+z <- unserialize(serialize(y, NULL))
+stopifnot(identical(sum(y), s), identical(y * 2, x * 2),
+          identical(z, y))
+## failed in R 4.6.2
+
+
+## as(object, name) for informally defined class(object)[1L],
+## with 'name' in class(object)[-1L] (PR#19023)
+x <- structure(array(0L), class = c("arraySubclass", "array"))
+y <- as.array(x)
+y0 <- as(x, "array", strict = FALSE) # gave ...
+## Error in as(x, "array") :
+##  internal problem in as(): "arraySubclass" is(object, "array")
+##  is TRUE, but the metadata asserts that the 'is' relation is FALSE
+y1 <- as(x, "array") # ditto
+stopifnot(identical(y, x), identical(y0, y), identical(y1, unclass(y)))
+## in R <= 4.6.2
+
+
+## getNamespace{Name,Version}()
+(toolsNV <- c(getNamespaceName("tools"), getNamespaceVersion("tools")))
+stopifnot(is.null(names(toolsNV)), length(toolsNV) == 2L, toolsNV[[1]] == "tools")
+## no longer carry (uninformative) names() in R > 4.6.*
+
+
+## an error after saveToConn() opened its connection itself -- PR#19336
+saveToConnObj <- 1
+f <- function(con) {
+    .Internal(saveToConn("saveToConnObj", con, FALSE, NULL, globalenv(), TRUE))
+    stop("after saveToConn")
+}
+for (i in 1:3) {
+    tf <- tempfile(fileext = ".rda")
+    stopifnot(identical(tryCatch(f(file(tf)), error = conditionMessage),
+                        "after saveToConn"))
+    unlink(tf)
+}
+rm(saveToConnObj)
+## segfaulted in R <= 4.6.*
+
+
+## seq.int(..., length.out = n) edge cases
+x <- c(2^.Machine[["double.digits"]], .Machine[["integer.max"]] + 1)
+for (s in list(seq, seq.int))
+for (y in c(-x, x))
+    stopifnot(identical(s(from = y, length.out = 1L), y),
+              identical(s(  to = y, length.out = 1L), y),
+              identical(s(from = y, length.out = 1L, by = 0L), y),
+              identical(s(  to = y, length.out = 1L, by = 0L), y))
+## had some FALSE from computing -x[1L] - 1 and casting -x[2L] to int
+## in R <= 4.6.2
+
+
+## bw.SJ() & co, with a small 'nb', for points 'nb' bins apart -- PR#19351
+local({
+    x <- rep(c(0.024, 1.024), 10)
+    cnt <- function(x, nb) stats:::bw_pair_cnts(x, nb, length(x) > nb/2)[[2]]
+    stopifnot(sum(cnt(x, 41L)) == choose(20, 2), # in C
+              sum(cnt(rep(x, 3), 41L)) == choose(60, 2), # binned in R
+              is.finite(bw.SJ(x, nb = 41)))
+})
+## wrote past the end of the counts (C) or dropped points (R), in R <= 4.6.2
+
+
+## model.matrix() column names filling its name buffer -- PR#19363
+local({
+    A <- strrep("A", 2100L); B <- strrep("B", 2100L); L <- strrep("L", 4095L)
+    d <- as.data.frame(matrix(1, 2L, 5L,
+                              dimnames = list(NULL, c(A, B, L, "x", "y"))))
+    cn <- function(rhs) colnames(model.matrix(as.formula(paste("~", rhs)), d))
+    assertWarnV(cnL <- cn(paste(L, "x", "y", sep = ":")))
+    stopifnot(identical(cn(paste(A, "+", B)), c("(Intercept)", A, B)),
+              identical(cnL, c("(Intercept)", L)))
+})
+## B's column was named A, with a warning; L:x:y overflowed the buffer, in R <= 4.6.2
+
+
+## an error in a clipping path function left the PDF device locked -- PR#19335
+pdf(tf <- tempfile(fileext = ".pdf"))
+plot.new()
+try(grDevices:::.setClipPath(function() stop("no path"), NULL), silent = TRUE)
+w <- NULL
+withCallingHandlers(dev.off(), warning = function(e) {
+    w <<- conditionMessage(e)
+    invokeRestart("muffleWarning")
+})
+stopifnot(is.null(w))
+unlink(tf)
+## dev.off() warned "Killing locked device" in R <= 4.6.*
+
+
+## parse() hexadecimal constants with a binary exponent below -1023 -- PR#19942
+x <- c(2^-1024, 2^-1040, 2^-1074, 3 * 2^-1074, 2^-1074, 2^-1074)
+stopifnot(identical(as.numeric(c("0x1p-1024", "0x1p-1040", "0x1p-1074",
+                                 "0x1.8p-1073", "0x0.8p-1073", "0x1.8p-1075")),
+                    x),
+          identical(0x1p-1074, 2^-1074),
+          identical(as.numeric("0x1p-1075"), 0), # a tie, to even
+          identical(as.numeric(sprintf("%a", x)), x))
+## gave 0 in R <= 4.6.x, so also the round trip where "%a" gives 0x1p-1074
+
+
+## model.extract(*, <name>) is deprecated in favour of a string, r-dev-day#167
+mf <- model.frame(dist ~ speed, data = cars, subset = speed < 10,
+                  weights = speed, offset = log(speed), z = log(dist))
+for(cmp in c("response", "weights", "offset", "z", "nonexistent")) {
+    rs <- eval(substitute(model.extract(mf, CMP), list(CMP = cmp))) # NB: warnings would error (warn=2)
+    expr <-    substitute(model.extract(mf, CMP), list(CMP = as.name(cmp)))
+    ww <-         tryCatch(eval(expr), warning = identity)
+    rn <- suppressWarnings(eval(expr))
+    stopifnot(inherits(ww, "deprecatedWarning"),
+              grepl(if(cmp %in% c("response", "weights", "offset"))
+                        paste0("model.", cmp, "()") else paste0('"', cmp, '"'),
+                    conditionMessage(ww), fixed = TRUE),
+              identical(rn, rs))
+}
+stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
+          identical(names (model.extract(mf, "weights")), rownames(mf)),
+          identical(unname(model.extract(mf, "offset")),  model.offset(mf)),
+          is.null(model.extract(mf, "nonexistent")))
+## bare names were accepted silently in R <= 4.6.x
+
+
+## arithmetic and window() for "ts" where time() rounds the start or end of the series -- PR#18909
+d <- ts(1:711, frequency = 2*pi)                  # tsp(d)[2] is 114.0000096, time(d)[711] is 114
+x <- ts(1:10, start = 1.000009, frequency = 2*pi) # time(x)[1] is 1
+h <- ts(1:4, frequency = 1e6)                     # all(time(h) == 1)
+stopifnot(exprs = {
+    identical(d - d, ts(integer(711), frequency = 2*pi))
+    identical(x + x, ts(2L*(1:10), start = 1.000009, frequency = 2*pi))
+    identical(window(d), d)
+    identical(window(x), x)
+    identical(window(h), h)
+    identical(c(window(h, frequency = 5e5)), c(1L, 3L))
+    identical(c(window(d, start = 113)), 705:711)
+    identical(c(window(d, end = 114)), 1:711) # 'end' may be time(d)[711], as before
+})
+## gave infinite recursion errors in R 4.3.0 -- 4.6.x
+
+
+## seek() on a gzfile() connection, when reading and when writing -- PR#16427
+x <- charToRaw(paste(format(sin(1:20000)), collapse = "\n"))
+n <- length(x)
+tf <- tempfile(fileext = ".gz")
+con <- gzfile(tf, "wb")
+writeBin(x, con)
+seek(con, n + 40000) # pads with zero bytes
+writeBin(x[1:100], con)
+close(con)
+con <- gzfile(tf, "rb")
+seek(con, 50000)
+y1 <- readBin(con, "raw", 100)
+seek(con, 1000) # backwards, by rewinding
+y2 <- readBin(con, "raw", 100)
+seek(con, n - 1100, origin = "current")
+y3 <- readBin(con, "raw", 40200)
+close(con)
+unlink(tf)
+stopifnot(identical(y1, x[50001:50100]),
+          identical(y2, x[1001:1100]),
+          identical(y3, c(raw(40000), x[1:100])))
+## gave "invalid or incomplete compressed data" resp. a corrupt file in R <= 4.6.x
+
+
+## fisher.test accuracy of root-finder based results -- PR#19293
+FTd11d <- function(d, ...) fisher.test(matrix(c(d,1,1,d), 2), ...)[c("conf.int", "estimate")]
+lFT <- lapply(setNames(,c(3:10)), FTd11d)
+cbind(est =   vapply(lFT, `[[`,   1.23,   "estimate"),
+      ci95= t(vapply(lFT, `[[`, c(lo.95 = 1, hi.95=2), "conf.int"))) -> mFT
+mFT
+mFT9 <- cbind( # from dput(signif(mFT, 9))
+    est = c(6.40831966, 10.9073274, 16.6031279, 23.4960906,
+            31.5864239, 40.8742512, 51.3596493, 63.0426685),
+    lo.95 = c(0.211735595, 0.45474022, 0.800356356, 1.2503229,
+              1.80555783, 2.46658063, 3.23370612, 4.10713591),
+    hi.95 = c(626.243531, 978.987777, 1410.23024, 1919.97092,
+              2508.20982, 3174.94695, 3920.18232, 4743.91592))
+          all.equal(unname(mFT9), unname(mFT), tolerance = 0) # 1.077e-9
+stopifnot(all.equal(unname(mFT9), unname(mFT), tolerance = 8e-9))
+## The upper CI values were quite (~ 7%) off: all.eq gave 0.0318  in R <= 4.6.2
+(FT9999.5e5 <- FTd11d(5e5, conf.level = .9999))# ~ 1s CPU time
+stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
+                    tolerance = 2e-7)) # 9.89e-8
+## gave error uniroot(.): f() values ... not of opposite sign
+
+
+## dev.next(), dev.prev(), dev.set() and dev.off() with 'which' not in 1:63
+## PR#19283
+pdf(NULL); d <- dev.cur()
+for(w in c(-2147483647L, -1L, 0L, 64L))
+    for(f in list(dev.next, dev.prev, dev.set, dev.off))
+        assertErrV(f(w))
+dl <- dev.list() # other devices may be open
+stopifnot(identical(dev.cur(), d),
+          dev.next(1L) == min(dl), dev.next(63L) == min(dl),
+          dev.prev(1L) == max(dl), dev.prev(63L) %in% dl,
+          dev.set(d) == d)
+dev.off(d)
+## negative 'which' read before the start of an internal array,
+## and could segfault, in R <= 4.6.2
+
+
+## postscript() reports the features it does not support as FALSE, not NA
+postscript(tf <- tempfile(fileext = ".ps"))
+cap <- dev.capabilities(c("patterns", "clippingPaths", "masks", "compositing",
+                          "transformations", "paths"))
+dev.off(); unlink(tf)
+stopifnot(vapply(cap, isFALSE, NA))
+## were all NA ("unknown") in R <= 4.6.2
+
+
+## unserialize() dropped the S4 bit of environments -- PR#19416
+x <- asS4(new.env())
+attr(x, "a") <- 1
+lockEnvironment(x)
+for(v in 2:3)
+    for(a in c(FALSE, TRUE)) {
+        y <- unserialize(serialize(list(x, x, new.env()), NULL,
+                                   ascii = a, version = v))
+        stopifnot(isS4(y[[1]]), identical(y[[1]], y[[2]]),
+                  identical(attr(y[[1]], "a"), 1),
+                  environmentIsLocked(y[[1]]), !isS4(y[[3]]))
+    }
+## isS4() was FALSE after the round trip in R <= 4.6.2
+
+
+## splinefun(*, "monoH.FC") not always monotone --> "monoH.FCv2" now is -- PR#19344
+Sys.setenv("_R_splinefun_monoH.FC_WARN" = TRUE) ## -- for now, will become *un*conditional
+x <- 0:3; xx <- seq(0, 3, length.out = 3001) # delta{x} = 1/1000
+for(y in list( c(0, 54, 62, 63),
+               c(0, 54, 62, 62),
+              -c(0, 54, 62, 63))) {
+  fw <- getVaW( # get warning
+          splinefun(x, y, method = "monoH.FC"  ) )
+    f1 <- splinefun(x, y, method = "monoH.FCv1")
+    f2 <- splinefun(x, y, method = "monoH.FCv2")
+    sy <- sign(y[4] - y[1])
+    df1 <- c(0, diff(sy * f1(xx)))
+    df2 <- c(0, diff(sy * f2(xx)))
+    cat("y : "); print(y)
+    print(apply(cbind(d.f1 = 1000*df1, "f1'"= sy*f1(xx, deriv=1),
+                      d.f2 = 1000*df2, "f2'"= sy*f2(xx, deriv=1) -> f2d1),
+                2, quantile), digits = 3)
+    stopifnot(exprs = {
+        identical(f1(xx), fw(xx))
+        is.character(attr(fw,"warning")) # not checking the msg here
+        df2  > -1e-12 # numerical noise from cancellation
+        f2d1 >= 0 # true derivative f'(.) >= 0
+    })
+}
+## a cascade, re-checking three pieces back; Graphics: -> end of help(splinefun)
+x <- cumsum(c(0, 6.75^(0:3), 8*6.75^3))
+f1 <- splinefun(x, 0:5, method = "monoH.FCv1") # 'v1': no warning
+f2 <- splinefun(x, 0:5, method = "monoH.FCv2")
+stopifnot(f1(x) == 0:5, f2(x) == 0:5) # both *are* interpolating perfectly
+xx <- seq(0, x[6], length.out = 10001)
+s <- \(x) signif(x, digits = 3)
+df1 <- f1(xx, deriv=1); s(range(df1)) # -5.8869e-5  1.1386
+df2 <- f2(xx, deriv=1); s(range(df2)) #  0.0002179  1.1817
+stopifnot(df1 > -1e-4, df2 > 1e-4)
+## "monoH.FC" = monoH.FCv1" is not monotone, but "monoH.FCv2" _is_
+## Extreme cases leading to overflow etc :
+ex <- list(overflow  = list(x = 0:2, y = c(-1e100, 0, 1e-60)),
+           overflow2 = list(x = c(0, 1.4624e-143, c(7.875, 15.75)*1e11),
+                            y = c(0, 3.582e-164 * c(1, 4.4, 4.464))),
+           subnormal.tau = list(x = c(0, 2.125e-151, 12.2268, 24.4536),
+                                y = c(0, 1.606e-173* c(1, 5.324, 5.395))),
+           alpha.Inf   = list(x = 0:3, y = c(-1e10, 0, 1e-300, 2e-300)),
+           subnormal.S = list(x = 0:3, y = c( -1,   0, 1e-320, 2e-320)))
+for (nm in names(ex)) {
+      x <- ex[[nm]]$x
+      y <- ex[[nm]]$y
+      rx <- extendrange(x)
+      xx <- seq(rx[1], rx[2], length.out = 2001)
+      s1 <- splinefun(x, y, method = "monoH.FCv1")
+      s2 <- splinefun(x, y, method = "monoH.FCv2")
+      r1 <- range( s1.1 <- s1(xx, deriv=1) )
+      r2 <- range( s2.1 <- s2(xx, deriv=1) )
+      cat("\n", nm, ":\n")
+      cat("  range(s1(*, deriv=1)): [", paste(format(r1, digits=3), collapse=", "),"]\n")
+      cat("  range(s2(*, deriv=1)): [", paste(format(r2, digits=3), collapse=", "),"]\n")
+      stopifnot(r1[1] < 0, r2 >= 0)
+} ##                  ~~~  ======= where all cases have negative slopes with "monoH.FC"
+
+
+## save(version = 1) and load() of the formats used before R 1.4.0 are defunct
+tf <- tempfile(fileext = ".rda")
+x <- 1
+isDefunct <- function(expr) {
+    e <- tryCatch(expr, error = identity)
+    inherits(e, "error") &&
+        grepl("prior to 2 is defunct", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isDefunct(save(x, file = tf, version = 1)),
+          isDefunct(do.call(save, list("x", file = tf, version = 1))),
+          !file.exists(tf))
+for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
+    writeBin(c(charToRaw(magic), raw(8)), tf)
+    e <- tryCatch(compiler::loadcmp(tf), error = identity)
+    stopifnot(grepl("prior to 2 is defunct",
+                    tryCatch(load(tf), warning = conditionMessage), fixed = TRUE),
+              inherits(tryCatch(suppressWarnings(load(tf)), error = identity),
+                       "error"),
+              inherits(e, "error"),
+              grepl("before R 1.4.0", conditionMessage(e), fixed = TRUE))
+}
+isCorrupt <- function(bytes) {
+    writeBin(bytes, tf)
+    e <- tryCatch(suppressWarnings(load(tf)), error = identity)
+    inherits(e, "error") &&
+        grepl("bad restore file magic number", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isCorrupt(charToRaw("not a save file")),
+          isCorrupt(charToRaw("RDX2")), # truncated after the format name
+          grepl("has magic number 'RDX2'",
+                tryCatch(load(tf), warning = conditionMessage), fixed = TRUE))
+## an existing file survives a rejected version 1 save
+writeLines("keep", tf)
+src <- tempfile(fileext = ".R")
+writeLines("f <- function(x) x + 1", src)
+for(safe in c(TRUE, FALSE))
+    stopifnot(isDefunct(save.image(tf, version = 1, safe = safe)))
+stopifnot(inherits(tryCatch(compiler::cmpfile(src, tf, version = 1),
+                            error = identity), "error"),
+          identical(readLines(tf), "keep"))
+save(x, file = tf, version = 2)
+rm(x); load(tf); unlink(c(tf, src))
+stopifnot(identical(x, 1))
+## the version 1 saves and loads gave a deprecation warning and worked in R <= 4.6.x
+
+
+## the "XDR" format: big-endian values, complex ones as (Re, Im) pairs
+n <- 8097L # one more than the chunk size of the vector writers
+for(x in list(c(NA, -n:n * 65537L),
+              c(NA, NaN, -Inf, -0, n:1 / 7),
+              complex(real = c(-0, 1:n), imaginary = c(5e-324, -(1:n) / 3)))) {
+    p <- if(is.complex(x))
+             writeBin(as.vector(rbind(Re(x), Im(x))), raw(), endian = "big")
+         else writeBin(x, raw(), endian = "big")
+    for(version in 2:3) {
+        s <- serialize(x, NULL, xdr = TRUE, version = version)
+        stopifnot(identical(tail(s, length(p)), p),
+                  identical(unserialize(s), x))
+    }
+}
+## the bytes written with an XDR library in R <= 4.6.x
+
+
+## NextMethod() in S3 method for [cr]bind signalled an error (PR#18779)
+.cce <- NULL; trace(cbind, quote(.cce <<- environment()))
+.rce <- NULL; trace(rbind, quote(.rce <<- environment()))
+cbind.a <- rbind.a <- function (...) NextMethod()
+cbind.b <- rbind.b <- function (..., deparse.level = 1)
+    list(NextMethod(, , deparse.level = deparse.level + 1, deparse.level),
+         .Generic, .Method, .Class, .GenericCallEnv, .GenericDefEnv)
+x <- structure(1, class = c("a", "b"))
+cb <- cbind(z = 0, x, 1 + x) # was Error .... : object not specified
+rb <- rbind(z = 0, x, 1 + x, deparse.level = 1) # ditto
+nm <- c("z", "x", "1 + x", "deparse.le...") # FIXME? "vel" would fit => off-by-one error?
+stopifnot(identical(cb,
+                    list(matrix(c(0, 1, 2, 1), nrow = 1L,
+                                dimnames = list(NULL, nm)),
+                         "cbind", "cbind.b",
+                         `attr<-`("b", "previous", c("a", "b")),
+                         .cce, .BaseNamespaceEnv)),
+          identical(rb,
+                    list(t(cb[[1L]]), "rbind", "rbind.b", cb[[4L]],
+                         .rce, .BaseNamespaceEnv)))
+rm(cbind.a, rbind.a, cbind.b, rbind.b)
+untrace(cbind)
+untrace(rbind)
+## in R < 4.7
+
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

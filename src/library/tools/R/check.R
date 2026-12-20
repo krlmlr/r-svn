@@ -985,13 +985,28 @@ add_dummies <- function(dir, Log)
     ## src/symbols.rds in the sources.
     check_serialization <- function(allfiles)
     {
+        ## We should not not do this if there is a dependence
+        ## on R >= 4.5.0, and we have to check that on the sources.
+        needs450 <- .package_depends_on_R_at_least(".", "4.5.0")
+        if (needs450) return()
         checkingLog(Log, "serialization versions")
-        bad <- get_serialization_version(allfiles)
-        bad <- names(bad[bad >= 3L])
-        if(length(bad)) {
+        needs350 <- .package_depends_on_R_at_least(".", "3.5.0")
+        bad_ver <- get_serialization_version(allfiles)
+        bad_cmp <- .guess_file_compression_type(names(bad_ver))
+        bad_ver <- names(bad_ver[(!needs350 & bad_ver >= 3L)])
+        bad_cmp <- names(bad_cmp)[bad_cmp == "zstd"]
+        if(length(bad_cmp)) {
+            msg <- "Found zstd-compressed serialized file(s):"
+            warningLog(Log, msg)
+            printLog0(Log, paste0(.pretty_format(sort(bad_cmp)), "\n"))
+            wrapLog("Such files are only readable in R >= 4.5.0.\n",
+                    "Recreate them without compress = \"zstd\"",
+                    "or set Depends: R (>= 4.5.0) as appropriate")
+        }
+        if(length(bad_ver)) {
             msg <- "Found file(s) with version 3 serialization:"
             warningLog(Log, msg)
-            printLog0(Log, paste0(.pretty_format(sort(bad)), "\n"))
+            printLog0(Log, paste0(.pretty_format(sort(bad_ver)), "\n"))
             wrapLog("Such files are only readable in R >= 3.5.0.\n",
                     "Recreate them with R < 3.5.0 or",
                     "save(version = 2) or saveRDS(version = 2)",
@@ -3525,7 +3540,9 @@ add_dummies <- function(dir, Log)
             bad_files <- noEOL<- character()
             for(f in all_files) {
                 if (!file.exists(f)) next
-                contents <- readChar(f, file.size(f), useBytes = TRUE)
+                fsize <- file.size(f)
+                if (fsize == 0L) next
+                contents <- readChar(f, fsize, useBytes = TRUE)
                 if (grepl("\r", contents, fixed = TRUE, useBytes = TRUE))
                     bad_files <- c(bad_files, f)
                 if (!grepl("\n$", contents, useBytes = TRUE))
@@ -4684,15 +4701,16 @@ add_dummies <- function(dir, Log)
                 checkingLog(Log, "for differences from example reference output")
                 cmd <- paste0("invisible(tools::Rdiff('",
                               exout, "', '", exsave, "',TRUE,TRUE))")
-                out <- R_runR0(cmd, R_opts2)
+                out <- if (config_val_to_logical(Sys.getenv("_R_CHECK_RDIFF_EXAMPLES_", "TRUE")))
+                    R_runR0(cmd, R_opts2)
                 if(length(out)) {
                     noteLog(Log)
                     printLog0(Log, "Comparing ", sQuote(basename(exout)),
                               " to ", sQuote(basename(exsave)), ":\n")
                     printLog0(Log, paste(out, collapse = "\n"), "\n")
                 }
-                else
-                    resultLog(Log, "OK")
+                else if (is.null(out)) resultLog(Log, "SKIPPED")
+                else resultLog(Log, "OK")
             }
 
             TRUE
@@ -6385,6 +6403,10 @@ add_dummies <- function(dir, Log)
                              "^ld: warning: -single_module is obsolete",
                              "^ld: warning: .*was built for newer"
                              )
+                ## rustc wrning
+                warn_re <- c(warn_re,
+                             "^warning: the following packages contain code that will be rejected by a future version of Rust"
+                             )
 
                 ## <FIXME>
                 ## Support for RcppArmadillo 15 transition.
@@ -7711,6 +7733,7 @@ add_dummies <- function(dir, Log)
                        NA_character_)
         if(is.na(prev))
             Sys.setenv("_R_CHECK_CODOC_FUNCTIONS_MISSING_FROM_USAGES_" = "NA")
+        Sys.setenv("_R_CHECK_RD_CONTENTS_USAGE_" = "TRUE")
         R_check_vc_dirs <- TRUE
         R_check_executables_exclusions <- FALSE
         R_check_doc_sizes2 <- TRUE
@@ -8083,16 +8106,8 @@ add_dummies <- function(dir, Log)
             setwd(pkgdir)
             allfiles <- check_file_names()
             if (R_check_permissions) check_permissions(allfiles)
-            if (!is_base_pkg && R_check_serialization) {
-                ## We should not not do this if there is a dependence
-                ## on R >= 3.5.0, and we have to check that on the sources.
-                db <- .read_description("DESCRIPTION")
-                Rver <-.split_description(db, verbose = TRUE)$Rdepends2
-                if(length(Rver) && Rver[[1L]]$op == ">="
-                   && Rver[[1L]]$version >= "3.5.0") {
-                       ## skip
-                } else check_serialization(allfiles)
-            }
+            if (!is_base_pkg && R_check_serialization)
+                check_serialization(allfiles)
             setwd(startdir)
 
             ## record this before installation.

@@ -331,23 +331,17 @@ dnl are different, as it creates dependencies of the form
 dnl   ${srcdir}/foo.o: /path/to/bar.h
 dnl Could be made to work, of course ...
 dnl Note also that it does not create a 'conftest.o: conftest.c' line.
-dnl For gcc 3.2 or better, we want to use '-MM' in case this works.
-dnl Also adopted by clang, so version test is not really appopriate.
-cc_minus_MM=false
-if test "${GCC}" = yes; then
-  case "${CC_VERSION}" in
-    1.*|2.*|3.[[01]]*) ;;
-    *) cc_minus_MM="${CC} -MM" ;;
-  esac
-fi
-for prog in "${cc_minus_MM}" "${CC} -M" "${CPP} -M" "cpp -M"; do
+dnl -MM was introduced in gcc 3.2 and later adopted by clang
+dnl cpp supports -MM, at least from GCC.
+for prog in "${CC} -MM" "${CC} -M" "${CPP} -MM" "cpp -MM" "${CPP} -M" "cpp -M"; do
   if ${prog} ${CPPFLAGS} conftest.c 2>/dev/null | \
-      grep 'conftest.o: conftest.c' >/dev/null; then
+      grep '^conftest.o: ' >/dev/null; then
     r_cv_prog_cc_m="${prog}"
     break
   fi
 done])
-if test "${r_cv_prog_cc_m}" = "${cc_minus_MM}"; then
+dnl don't use expanded version of $(CC)
+if test "${r_cv_prog_cc_m}" = "${CC} -MM"; then
   r_cv_prog_cc_m="\$(CC) -MM"
 elif  test "${r_cv_prog_cc_m}" = "${CC} -M"; then
   r_cv_prog_cc_m="\$(CC) -M"
@@ -400,6 +394,7 @@ EOF
 else
   cat << \EOF >> ${r_cc_rules_frag}
 .c.d:
+	@echo "don't know how to make \$[@] from \$<"
 	@echo > $[@]
 EOF
 fi
@@ -518,12 +513,13 @@ fi
 ## ------------
 ## Check whether the C++ compiler accepts '-M' for generating
 ## dependencies.
-## Not currently used -- better to use -MM if it were.
+## Not currently used in R nor for packages at least by R CMD INSTALL
+## Better to use -MM
 AC_DEFUN([R_PROG_CXX_M],
 [AC_REQUIRE([R_PROG_CC_M])
 AC_CACHE_CHECK([whether ${CXX} accepts -M for generating dependencies],
                [r_cv_prog_cxx_m],
-[echo "#include <math.h>" > conftest.cc
+[echo "#include <cmath>" > conftest.cc
 dnl No real point in using AC_LANG_* and ${ac_ext}, as we need to create
 dnl hard-wired suffix rules.  We could be a bit more careful as we
 dnl actually only test suffix '.cc'.
@@ -537,8 +533,7 @@ fi])
 ## R_PROG_CXX_MAKEFRAG
 ## -------------------
 ## Generate a Make fragment with suffix rules for the C++ compiler.
-## Used for both building R (Makeconf) and add-ons (etc/Makeconf).
-## <FIXME> If the .d rules were actually use, use CXXXPP? </FIXME>
+## Used for add-ons (etc/Makeconf).
 AC_DEFUN([R_PROG_CXX_MAKEFRAG],
 [r_cxx_rules_frag=Makefrag.cxx
 AC_REQUIRE([R_PROG_CXX_M])
@@ -1174,7 +1169,7 @@ AC_CACHE_VAL([r_cv_prog_objc_m],
 [echo "#include <math.h>" > conftest.m
 for prog in "${OBJC} -MM" "${OBJC} -M" "${CPP} -M" "cpp -M"; do
   if ${prog} ${CPPFLAGS} conftest.m 2>/dev/null | \
-      grep 'conftest.o: conftest.m' >/dev/null; then
+      grep '^conftest.o: ' >/dev/null; then
     r_cv_prog_objc_m="${prog}"
     break
   fi
@@ -3318,207 +3313,6 @@ fi
 AC_SUBST(LAPACK_LIBS)
 ])# R_LAPACK_SYSTEM_LIB
 
-## R_INTERNAL_XDR_USABLE
-## ---------------------
-## Check whether the internal xdr implementation can be used. It cannot be
-## with GCC sanitizers (2024), which intercept also xdr calls. Linking turns
-## the symbols to dynamically linked and succeeds, then the program crashes
-## when invoking an xdr call.
-##
-## R_INTERNAL_XDR_USABLE()
-## -----------------------
-AC_DEFUN([R_INTERNAL_XDR_USABLE],
-[AC_REQUIRE([LT_INIT])dnl
-AC_REQUIRE([R_PROG_AR])dnl
-AC_CACHE_CHECK([whether internal XDR can be used],
-               [r_cv_internal_xdr_usable],
-[if test "${cross_compiling}" = yes; then
-  r_cv_internal_xdr_usable=yes
-else
-  cat >conftestx.c <<EOF
-#include <stdint.h>
-#include <stdlib.h>
-#include <rpc/types.h>
-#include <rpc/xdr.h>
-
-void xdrmem_create(register XDR *xdrs, caddr_t addr, u_int size,
-                   enum xdr_op op) {
-  (void)xdrs; (void)addr; (void)size; (void)op;
-  exit(0); /* SUCCESS, internal implementation can be called */
-}
-EOF
-  cat >conftest.c <<EOF
-#include <stdint.h>
-#include <stdlib.h>
-#include <rpc/types.h>
-#include <rpc/xdr.h>
-
-extern void xdrmem_create(register XDR *xdrs, caddr_t addr, u_int size,
-                   enum xdr_op op);
-
-int main(void) {
-  XDR xdrs;
-  char buf[[4]];
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_ENCODE);
-  exit(1); /* FAILURE, internal implementation is not called */
-}
-EOF
-  r_save_CPPFLAGS="${CPPFLAGS}"
-  CPPFLAGS="${CPPFLAGS} -I${srcdir}/src/extra/xdr"
-  r_cv_internal_xdr_usable=no
-  if ${CC} ${CPPFLAGS} ${CFLAGS} -c conftestx.c \
-       1>&AS_MESSAGE_LOG_FD 2>&AS_MESSAGE_LOG_FD && \
-     ${CC} ${CPPFLAGS} ${CFLAGS} -c conftest.c
-       1>&AS_MESSAGE_LOG_FD 2>&AS_MESSAGE_LOG_FD && \
-     ${AR} ${ARFLAGS} conftestx.${libext} conftestx.${ac_objext} \
-       1>&AS_MESSAGE_LOG_FD 2>&AS_MESSAGE_LOG_FD && \
-     ${RANLIB} conftestx.${libext} \
-       1>&AS_MESSAGE_LOG_FD 2>&AS_MESSAGE_LOG_FD && \
-     ${CC} ${CPPFLAGS} ${CFLAGS} ${LDFLAGS} ${MAIN_LDFLAGS} \
-       -o conftest${ac_exeext} conftest.${ac_objext} conftestx.${libext} \
-       1>&AS_MESSAGE_LOG_FD 2>&AS_MESSAGE_LOG_FD ; then
-     
-     ./conftest${ac_exeext} 2>&AS_MESSAGE_LOG_FD
-     if test ${?} = 0; then
-       r_cv_internal_xdr_usable=yes
-     fi
-  fi
-  rm -f conftestxi.c conftestx.c
-  CPPFLAGS="${r_save_CPPFLAGS}"
-fi # not cross-compiling
-])
-if test "${r_cv_internal_xdr_usable}" = no ; then
-  case "${host_os}" in
-    linux*)
-      AC_MSG_ERROR([Internal XDR cannot be used. Maybe install a development version of TI-RPC?])
-      ;;
-    *)
-      ## unlikely
-      AC_MSG_ERROR([Internal XDR cannot be used.])
-      ;;
-  esac
-elif test "${cross_compiling}" = yes; then
-  AC_MSG_WARN([Assuming internal XDR works (cross-compiling).])
-fi
-])# R_INTERNAL_XDR_USABLE
-
-## R_SEARCH_XDR_LIBS
-## -----------------
-## Linking a test program is not enough with address sanitizer, which on
-## Linux implements wrappers for XDR and other functions as weak symbols. 
-## So, linking succeeds even if the real functions are not available.  A
-## runtime test reveals this, calling the real function segfaults.
-##
-## This macro is a modified version of AC_SEARCH_LIBS, which runs a test
-## program using XDR instead of a link test.
-##
-## R_SEARCH_XDR_LIBS(SEARCH-LIBS,
-##                [ACTION-IF-FOUND], [ACTION-IF-NOT-FOUND],
-##                [OTHER-LIBRARIES])
-## --------------------------------------------------------
-AC_DEFUN([R_SEARCH_XDR_LIBS],
-[AS_VAR_PUSHDEF([r_Search], [r_cv_search_xdr])dnl
-AC_CACHE_CHECK([for XDR library], [r_Search],
-[r_func_search_save_LIBS=$LIBS
-cat > conftest.c <<EOF
-#include <rpc/xdr.h>
-#include <stdlib.h>
-#include "confdefs.h"
-
-int main(void) {
-  XDR xdrs;
-  int srci = 1234;
-  int dsti = 0;
-  char buf[[4]];
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_ENCODE);
-  xdr_int(&xdrs, &srci);
-  xdr_destroy(&xdrs);
-
-  xdrmem_create(&xdrs, buf, sizeof(buf), XDR_DECODE);
-  xdr_int(&xdrs, &dsti);
-  xdr_destroy(&xdrs);
-
-  if (srci == dsti) exit(0); /* SUCCESS, real XDR found */
-  exit(1);
-}
-EOF
-for r_lib in '' $1
-do
-  if test -z "$r_lib"; then
-    r_res="none required"
-  else
-    r_res=-l$r_lib
-    LIBS="-l$r_lib $4 $r_func_search_save_LIBS"
-  fi
-  AC_RUN_IFELSE([], [AS_VAR_SET([r_Search], [$r_res])])
-  AS_VAR_SET_IF([r_Search], [break])
-done
-AS_VAR_SET_IF([r_Search], , [AS_VAR_SET([r_Search], [no])])
-rm conftest.$ac_ext
-LIBS=$r_func_search_save_LIBS])
-AS_VAR_COPY([r_res], [r_Search])
-AS_IF([test "$r_res" != no],
-  [test "$r_res" = "none required" || LIBS="$r_res $LIBS"
-  $2],
-      [$3])
-AS_VAR_POPDEF([r_Search])dnl
-])
-
-## R_XDR
-## -----
-## Try finding XDR library functions and headers.
-## FreeBSD in particular needs rpc/types.h before rpc/xdr.h.
-AC_DEFUN([R_XDR],
-[AC_CHECK_HEADER(rpc/types.h)
-if test "${ac_cv_header_rpc_types_h}" = yes ; then
-  AC_CHECK_HEADER(rpc/xdr.h, , , [#include <rpc/types.h>])
-fi
-if test "${ac_cv_header_rpc_types_h}" = yes && \
-   test "${ac_cv_header_rpc_xdr_h}" = yes ; then
-  r_xdr=yes
-else
-  r_xdr=no
-fi
-TIRPC_CPPFLAGS=
-if test "${r_xdr}" = no ; then
-  ## No RPC headers, so try for TI-RPC headers: need /usr/include/tirpc
-  ## on include path to find /usr/include/tirpc/netconfig.h
-  save_CPPFLAGS=${CPPFLAGS}
-  CPPFLAGS="${CPPFLAGS} -I/usr/include/tirpc"
-  AC_CHECK_HEADER(tirpc/rpc/types.h)
-  if test "${ac_cv_header_tirpc_rpc_types_h}" = yes ; then
-    AC_CHECK_HEADER(tirpc/rpc/xdr.h, , , [#include <tirpc/rpc/types.h>])
-  fi
-  if test "${ac_cv_header_tirpc_rpc_types_h}" = yes && \
-       test "${ac_cv_header_tirpc_rpc_xdr_h}" = yes &&
-       test "${ac_cv_search_xdr_string}" != no ; then
-    TIRPC_CPPFLAGS=-I/usr/include/tirpc
-    r_xdr=yes
-  fi
-  CPPFLAGS="${save_CPPFLAGS}"
-fi
-if test "${r_xdr}" = yes ; then
-  ## -lnsl is needed on Solaris
-  ## 2018: Sun RPC is being unbundled from glibc, at least in Fedora 28
-  ## (https://fedoraproject.org/wiki/Changes/SunRPCRemoval)
-  ## Use libtirpc instead, which has been a possible source since ca 2007
-  r_save_CPPFLAGS="${CPPFLAGS}"
-  CPPFLAGS="${CPPFLAGS} ${TIRPC_CPPFLAGS}"
-  R_SEARCH_XDR_LIBS([nsl tirpc],[],[r_xdr=no])
-  CPPFLAGS="${r_save_CPPFLAGS}"
-fi
-AC_MSG_CHECKING([for XDR support])
-AC_MSG_RESULT([${r_xdr}])
-AM_CONDITIONAL(BUILD_XDR, [test "x${r_xdr}" = xno])
-AC_SUBST(TIRPC_CPPFLAGS)
-if test "${r_xdr}" = no ; then
-  ## check internal xdr can be used
-  R_INTERNAL_XDR_USABLE()
-fi
-])# R_XDR
-
 ## R_ZLIB
 ## ------
 ## Try finding zlib library and headers.
@@ -3851,9 +3645,9 @@ if test "x${have_zstd}" = xyes; then
   if test "x${have_zstd_decompressbound}" = xyes; then
     AC_DEFINE(HAVE_ZSTD_DECOMPRESSBOUND, 1, [Define if zstd has ZSTD_decompressBound])
   fi
-# so far we don't require it, but we might
-#else
-#  AC_MSG_ERROR("libzstd library and headers are required")
+# Required as from R 4.7.0
+else
+  AC_MSG_ERROR("libzstd library and headers are required")
 fi
 ])# R_ZSTD
 
@@ -3904,7 +3698,7 @@ recommended_pkgs=`grep '^R_PKGS_RECOMMENDED *=' \
   ${srcdir}/share/make/vars.mk | sed 's/.*=//'`
 for pkg in ${recommended_pkgs}; do
   n_pkg=`ls ${srcdir}/src/library/Recommended/${pkg}_*.tar.gz | wc -l`
-  if test ${n_pkg} -ne 1; then
+  if test ${n_pkg} -lt 1; then
     r_cv_misc_recommended_packages=no
     break
   fi

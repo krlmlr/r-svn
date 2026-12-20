@@ -1,7 +1,7 @@
 #  File src/library/base/R/srcfile.R
-#  Part of the R package, https://www.R-project.org
+#  Part of R, https://www.R-project.org
 #
-#  Copyright (C) 1995-2017 The R Core Team
+#  Copyright (C) 1995-2026 The R Core Team
 #
 #  This program is free software; you can redistribute it and/or modify
 #  it under the terms of the GNU General Public License as published by
@@ -105,7 +105,7 @@ close.srcfile <- function(con, ...) {
 
 # srcfilecopy saves a copy of lines from a file
 
-srcfilecopy <- function(filename, lines, timestamp = Sys.time(), isFile = FALSE) {
+srcfilecopy <- function(filename, lines, timestamp = t_or_Sys.time(), isFile = FALSE) {
     stopifnot(is.character(filename), length(filename) == 1L)
 
     e <- new.env(parent=emptyenv())
@@ -123,7 +123,7 @@ srcfilecopy <- function(filename, lines, timestamp = Sys.time(), isFile = FALSE)
     e$Enc <- "unknown"
 
     class(e) <- c("srcfilecopy", "srcfile")
-    return(e)
+    e
 }
 
 open.srcfilecopy <- function(con, line, ...) {

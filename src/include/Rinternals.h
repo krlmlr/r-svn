@@ -708,11 +708,6 @@ void Rf_warningcall_immediate(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
 #define R_XDR_DOUBLE_SIZE 8
 #define R_XDR_INTEGER_SIZE 4
 
-//void R_XDREncodeDouble(double d, void *buf);
-//double R_XDRDecodeDouble(void *buf);
-//void R_XDREncodeInteger(int i, void *buf);
-//int R_XDRDecodeInteger(void *buf);
-
 typedef void *R_pstream_data_t;
 
 typedef enum {
@@ -1016,6 +1011,7 @@ void R_orderVector1(int *indx, int n, SEXP x,       Rboolean nalast, Rboolean de
 #define readS3VarsFromFrame	Rf_readS3VarsFromFrame
 #define reEnc			Rf_reEnc
 #define reEnc3			Rf_reEnc3
+#define reEnc4			Rf_reEnc4
 #define S3Class                 Rf_S3Class
 #define ScalarComplex		Rf_ScalarComplex
 #define ScalarInteger		Rf_ScalarInteger

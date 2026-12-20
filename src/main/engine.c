@@ -3471,6 +3471,7 @@ SEXP GE_LTYget(unsigned int lty)
 	l = l >> 4;
     }
     for(i = 0 ; i < ndash ; i++) cbuf[i] = HexDigits[dash[i]];
+    cbuf[ndash] = '\0';
     return mkString(cbuf);
 }
 
@@ -3904,6 +3905,8 @@ int R_GE_glyphFontStyle(SEXP glyphFont) {
     return INTEGER(VECTOR_ELT(glyphFont, glyph_font_style))[0];
 }
 const char* R_GE_glyphFontPSname(SEXP glyphFont) {
+    if (!XLENGTH(VECTOR_ELT(glyphFont, glyph_font_PSname))) 
+        error(_("NULL glyphFont PSname"));
     return CHAR(STRING_ELT(VECTOR_ELT(glyphFont, glyph_font_PSname), 0));
 }
 
@@ -3986,10 +3989,10 @@ static void clearLockFlag(void *data)
 
 static void lockDevice(RCNTXT *cntxt, pGEDevDesc dd)
 {
-    cntxt->cend = &clearLockFlag;
-    cntxt->cenddata = dd;
     begincontext(cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
                  R_NilValue, R_NilValue);
+    cntxt->cend = &clearLockFlag;
+    cntxt->cenddata = dd;
     dd->lock = TRUE;
 }
 

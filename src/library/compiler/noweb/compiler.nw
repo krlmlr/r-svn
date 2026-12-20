@@ -199,6 +199,7 @@ argument.
 compile <- function(e, env = .GlobalEnv, options = NULL, srcref = NULL) {
     cenv <- makeCenv(env)
     cntxt <- make.toplevelContext(cenv, options)
+    cntxt$needRETURNJMP <- TRUE ## not a function body
     cntxt$env <- addCenvVars(cenv, findLocals(e, cntxt))
     if (mayCallBrowser(e, cntxt))
         ## NOTE: compilation will be attempted repeatedly
@@ -211,7 +212,10 @@ compile <- function(e, env = .GlobalEnv, options = NULL, srcref = NULL) {
 @ %def compile
 The supplied environment is converted into a compilation environment
 data structure.  This compilation environment and any options
-provided are then used to construct a compiler context.  The function
+provided are then used to construct a compiler context.  The
+expression is not a function body, so [[return]] calls in it have to
+use [[RETURNJMP]]; this signals an error if there is no function to
+return from, as in the interpreter.  The function
 [[genCode]] is then used to generate a byte code object for the
 expression and the constructed compilation context.
 
@@ -4353,7 +4357,7 @@ Complex assignment expressions are compiled by [[cmpComplexAssign]].
 cmpComplexAssign <- function(symbol, lhs, value, superAssign, cb, cntxt) {
     <<select complex assignment instructions>>
     <<protect the stack during a non-top-level complex assignment>>
-    <<compile the right hand side value expression>>
+    <<compile the right hand side value expression for a complex assignment>>
     <<compile the left hand side call>>
     <<unprotect the stack after a not-top-level complex assignment>>
     <<for tail calls return the value invisibly>>
@@ -4491,6 +4495,26 @@ if (! cntxt$toplevel) cb$putcode(INCLNKSTK.OP)
 <<unprotect the stack after a not-top-level complex assignment>>=
 if (! cntxt$toplevel) cb$putcode(DECLNKSTK.OP)
 @
+
+The [[INCLNKSTK]] instruction pushes a value on the stack that the
+[[DECLNKSTK]] instruction uses to restore the stack protection state
+and then removes. So in a non-top-level complex assignment the stack
+has changed from the loop top level state by the time the right hand
+side value is computed, and [[break]] or [[next]] calls in the right
+hand side value expression cannot be implemented as [[GOTO]]
+instructions: these would skip the [[DECLNKSTK]] instruction and leave
+the extra value on the stack. An argument context is therefore used
+for compiling the right hand side value expression in this case. In a
+top level complex assignment the right hand side value is computed
+before anything is placed on the stack, and a non-tail-call context is
+used as for simple assignments.
+<<compile the right hand side value expression for a complex assignment>>=
+if (cntxt$toplevel)
+    ncntxt <- make.nonTailCallContext(cntxt)
+else
+    ncntxt <- make.argContext(cntxt)
+cmp(value, cb, ncntxt)
+@ %def
 
 
 \subsection{Compiling setter calls}

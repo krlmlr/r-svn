@@ -1,5 +1,5 @@
 
-R Under development (unstable) (2026-09-20 r90574) -- "Unsuffered Consequences"
+R Under development (unstable) (2026-12-15 r91096) -- "Unsuffered Consequences"
 Copyright (C) 2026 The R Foundation for Statistical Computing
 Platform: x86_64-pc-linux-gnu
 
@@ -3377,8 +3377,8 @@ CN   constant TRUE       1.0 1.0 2.0 2.0 3.0 3.0 4.0 4.0 1.0 1.0 0.0  NA
      linear   TRUE       1.0 1.5 2.0 2.5 3.0 3.5 4.0 2.5 1.0 0.5 0.0  NA
               FALSE      1.0  NA  NA  NA 3.0  NA  NA  NA 1.0 0.5 0.0  NA
 > str(tbN <- as.table(ryN)) # 4 x 2 x 2 x 12 array
- 'table' num [1:4, 1:2, 1:2, 1:12] 1 1 1 1 1 1 1 1 1 1 ...
- - attr(*, "dimnames")=List of 4
+'table' num [1:4, 1:2, 1:2, 1:12] 1 1 1 1 1 1 1 1 1 1 ...
+ - attr(*, "dimnames")= List of 4
   ..$ rule  : chr [1:4] "N" "C" "NC" "CN"
   ..$ method: chr [1:2] "constant" "linear"
   ..$ na.rm : chr [1:2] "TRUE" "FALSE"
@@ -5185,7 +5185,7 @@ function (V)
         r[seq.int(from = 1L, by = p + 1L, length.out = p)] <- 1
     r
 }
-<bytecode: 0x564f1628bcf0>
+<bytecode: 0x55b23cc9bf98>
 <environment: namespace:stats>
 > stopifnot(all.equal(Cl, cov2cor(cov(longley))),
 +           all.equal(cor(longley, method = "kendall"),
@@ -6171,7 +6171,7 @@ NULL
 > ## to peek at the inner structure "if you must", use '[..]' indexing :
 > str(d3[2][[1]]) ## or the full
 List of 2
- $ :List of 2
+ $ : List of 2
   ..$ : int 13
   .. ..- attr(*, "label")= chr "Illinois"
   .. ..- attr(*, "members")= int 1
@@ -6185,7 +6185,7 @@ List of 2
   ..- attr(*, "members")= int 2
   ..- attr(*, "midpoint")= num 0.5
   ..- attr(*, "height")= num 6.24
- $ :List of 2
+ $ : List of 2
   ..$ : int 22
   .. ..- attr(*, "label")= chr "Michigan"
   .. ..- attr(*, "members")= int 1
@@ -6204,13 +6204,13 @@ List of 2
  - attr(*, "height")= num 18.4
 > str(d3[])
 List of 2
- $ :List of 2
+ $ : List of 2
   ..$ : int 8
   .. ..- attr(*, "members")= int 1
   .. ..- attr(*, "height")= num 0
   .. ..- attr(*, "label")= chr "Delaware"
   .. ..- attr(*, "leaf")= logi TRUE
-  ..$ :List of 2
+  ..$ : List of 2
   .. ..$ : int 1
   .. .. ..- attr(*, "label")= chr "Alabama"
   .. .. ..- attr(*, "members")= int 1
@@ -6227,8 +6227,8 @@ List of 2
   ..- attr(*, "members")= int 3
   ..- attr(*, "midpoint")= num 0.75
   ..- attr(*, "height")= num 16.9
- $ :List of 2
-  ..$ :List of 2
+ $ : List of 2
+  ..$ : List of 2
   .. ..$ : int 13
   .. .. ..- attr(*, "label")= chr "Illinois"
   .. .. ..- attr(*, "members")= int 1
@@ -6242,7 +6242,7 @@ List of 2
   .. ..- attr(*, "members")= int 2
   .. ..- attr(*, "midpoint")= num 0.5
   .. ..- attr(*, "height")= num 6.24
-  ..$ :List of 2
+  ..$ : List of 2
   .. ..$ : int 22
   .. .. ..- attr(*, "label")= chr "Michigan"
   .. .. ..- attr(*, "members")= int 1
@@ -6948,14 +6948,14 @@ and	9 plateau levels (y) with summary
 [1] "f"      "method" "na.rm"  "nobs"   "x"      "y"      "yleft"  "yright"
 > ## "f"     "method" "na.rm"  "nobs"   "x"     "y"    "yleft"  "yright"
 > utils::ls.str(environment(Fn12))
-f :  num 0
-method :  int 2
-na.rm :  logi TRUE
-nobs :  int 12
-x :  num [1:8] -2.2 -2 -0.6 0 0.1 0.6 0.8 0.9
-y :  num [1:8] 0.0833 0.1667 0.3333 0.5 0.5833 ...
-yleft :  num 0
-yright :  num 1
+f : num 0
+method : int 2
+na.rm : logi TRUE
+nobs : int 12
+x : num [1:8] -2.2 -2 -0.6 0 0.1 0.6 0.8 0.9
+y : num [1:8] 0.0833 0.1667 0.3333 0.5 0.5833 ...
+yleft : num 0
+yright : num 1
 > stopifnot(all.equal(quantile(Fn12), quantile(y)))
 > 
 > ###----------------- Plotting --------------------------
@@ -7351,15 +7351,15 @@ Link function: identity
 List of 12
  $ family    : chr "gaussian"
  $ link      : chr "identity"
- $ linkfun   :function (mu)  
- $ linkinv   :function (eta)  
- $ variance  :function (mu)  
- $ dev.resids:function (y, mu, wt)  
- $ aic       :function (y, n, mu, wt, dev)  
- $ mu.eta    :function (eta)  
- $ initialize:  expression({  n <- rep.int(1, nobs)  if (is.null(etastart) && is.null(start) && is.null(mustart) && ((family$link| __truncated__
- $ validmu   :function (mu)  
- $ valideta  :function (eta)  
+ $ linkfun   : function (mu)  
+ $ linkinv   : function (eta)  
+ $ variance  : function (mu)  
+ $ dev.resids: function (y, mu, wt)  
+ $ aic       : function (y, n, mu, wt, dev)  
+ $ mu.eta    : function (eta)  
+ $ initialize:   expression({  n <- rep.int(1, nobs)  if (is.null(etastart) && is.null(start) && is.null(mustart) && ((family$link| __truncated__
+ $ validmu   : function (mu)  
+ $ valideta  : function (eta)  
  $ dispersion: num NA
  - attr(*, "class")= chr "family"
 > 
@@ -7373,16 +7373,16 @@ Link function: inverse
 List of 13
  $ family    : chr "Gamma"
  $ link      : chr "inverse"
- $ linkfun   :function (mu)  
- $ linkinv   :function (eta)  
- $ variance  :function (mu)  
- $ dev.resids:function (y, mu, wt)  
- $ aic       :function (y, n, mu, wt, dev)  
- $ mu.eta    :function (eta)  
- $ initialize:  expression({  if (any(y <= 0))  stop("non-positive values not allowed for the 'Gamma' family")  n <- rep.int(1, n| __truncated__
- $ validmu   :function (mu)  
- $ valideta  :function (eta)  
- $ simulate  :function (object, nsim)  
+ $ linkfun   : function (mu)  
+ $ linkinv   : function (eta)  
+ $ variance  : function (mu)  
+ $ dev.resids: function (y, mu, wt)  
+ $ aic       : function (y, n, mu, wt, dev)  
+ $ mu.eta    : function (eta)  
+ $ initialize:   expression({  if (any(y <= 0))  stop("non-positive values not allowed for the 'Gamma' family")  n <- rep.int(1, n| __truncated__
+ $ validmu   : function (mu)  
+ $ valideta  : function (eta)  
+ $ simulate  : function (object, nsim)  
  $ dispersion: num NA
  - attr(*, "class")= chr "family"
 > gf$linkinv
@@ -7661,10 +7661,10 @@ data:  TeaTasting
 p-value = 0.2429
 alternative hypothesis: true odds ratio is greater than 1
 95 percent confidence interval:
- 0.3135693       Inf
+ 0.3135738       Inf
 sample estimates:
 odds ratio 
-  6.408309 
+   6.40832 
 
 > ## => p = 0.2429, association could not be established
 > 
@@ -7685,10 +7685,10 @@ data:  Convictions
 p-value = 0.0004652
 alternative hypothesis: true odds ratio is less than 1
 95 percent confidence interval:
- 0.0000000 0.2849601
+ 0.0000000 0.2849595
 sample estimates:
 odds ratio 
-0.04693661 
+0.04693664 
 
 > fisher.test(Convictions, conf.int = FALSE)
 
@@ -7699,14 +7699,14 @@ p-value = 0.0005367
 alternative hypothesis: true odds ratio is not equal to 1
 sample estimates:
 odds ratio 
-0.04693661 
+0.04693664 
 
 > (fisher.test(Convictions, conf.level = 0.95) -> ft)$conf.int
-[1] 0.003325764 0.363182271
+[1] 0.003317164 0.363189602
 attr(,"conf.level")
 [1] 0.95
 >  fisher.test(Convictions, conf.level = 0.99)$conf.int
-[1] 0.001386333 0.578851645
+[1] 0.001371853 0.578851855
 attr(,"conf.level")
 [1] 0.99
 > ## if you only need the p-value, `pval.only = TRUE` is much faster for large 2x2 counts
@@ -7862,7 +7862,7 @@ attr(,".Environment")
 > environment(as.formula("y ~ x"))
 <environment: R_GlobalEnv>
 > environment(as.formula("y ~ x", env = new.env()))
-<environment: 0x564f14668d10>
+<environment: 0x55b23b214428>
 > 
 > 
 > ## Create a formula for a model with a large number of variables:
@@ -9553,7 +9553,7 @@ List of 4
  $ hat         : Named num [1:50] 0.0677 0.1204 0.0875 0.0895 0.0696 ...
   ..- attr(*, "names")= chr [1:50] "Australia" "Austria" "Belgium" "Bolivia" ...
  $ coefficients: num [1:50, 1:5] 0.0916 -0.0747 -0.4752 0.0429 0.6604 ...
-  ..- attr(*, "dimnames")=List of 2
+  ..- attr(*, "dimnames")= List of 2
   .. ..$ : chr [1:50] "Australia" "Austria" "Belgium" "Bolivia" ...
   .. ..$ : chr [1:5] "(Intercept)" "pop15" "pop75" "dpi" ...
  $ sigma       : Named num [1:50] 3.84 3.84 3.83 3.84 3.81 ...
@@ -9632,7 +9632,7 @@ List of 9
  $ weights      : num [1:7] 0.3195 0.0123 0.0569 1.8154 0.8359 ...
  $ rank         : int 2
  $ assign       : NULL
- $ qr           :List of 5
+ $ qr           : List of 5
   ..$ qr   : num [1:7, 1:2] 3.0953 0.0355 0.106 0.5901 -0.5898 ...
   ..$ qraux: num [1:2] 1.2 1.02
   ..$ pivot: int [1:2] 1 2
@@ -9651,7 +9651,7 @@ List of 8
  $ rank         : int 2
  $ fitted.values: num [1:7] -0.146 -0.688 0.366 -0.804 0.399 ...
  $ assign       : NULL
- $ qr           :List of 5
+ $ qr           : List of 5
   ..$ qr   : num [1:7, 1:2] 3.321 0.298 0.414 0.408 -0.601 ...
   ..$ qraux: num [1:2] 1.34 1.32
   ..$ pivot: int [1:2] 1 2
@@ -9996,10 +9996,10 @@ X           -0.371  0.3114 -1.1913    0.249
 > 
 > utils::str(make.link("logit"))
 List of 5
- $ linkfun :function (mu)  
- $ linkinv :function (eta)  
- $ mu.eta  :function (eta)  
- $ valideta:function (eta)  
+ $ linkfun : function (mu)  
+ $ linkinv : function (eta)  
+ $ mu.eta  : function (eta)  
+ $ valideta: function (eta)  
  $ name    : chr "logit"
  - attr(*, "class")= chr "link-glm"
 > 
@@ -10567,7 +10567,7 @@ NA        0    3    0
 > ### ** Examples
 > 
 > a <- model.frame(cbind(ncases,ncontrols) ~ agegp + tobgp + alcgp, data = esoph)
-> model.extract(a, "response")
+>              model.extract(a, "response")
    ncases ncontrols
 1       0        40
 2       0        10
@@ -10657,7 +10657,12 @@ NA        0    3    0
 86      1         0
 87      2         0
 88      1         0
-> stopifnot(model.extract(a, "response") == model.response(a))
+>    stopifnot(model.extract(a, "response") == model.response(a))
+> tools::assertWarning(verbose = TRUE, ## "passing a bare name .... is deprecated."
++    stopifnot(model.extract(a, response) == model.response(a)))
+Asserted warning: 'passing a bare name as 'component' to model.extract()' is deprecated.
+Use 'model.response()' instead.
+See help("Deprecated")
 > 
 > a <- model.frame(ncases/(ncases+ncontrols) ~ agegp + tobgp + alcgp,
 +                  data = esoph, weights = ncases+ncontrols)
@@ -10701,10 +10706,16 @@ NA        0    3    0
 > 
 > a <- model.frame(cbind(ncases,ncontrols) ~ agegp,
 +                  something = tobgp, data = esoph)
-> names(a)
+> names(a) # .. .. "(something)"
 [1] "cbind(ncases, ncontrols)" "agegp"                   
 [3] "(something)"             
 > stopifnot(model.extract(a, "something") == esoph$tobgp)
+>      all (model.extract(a,  something ) == esoph$tobgp) # TRUE (w/ deprecation warning)
+Warning in model.extract(a, something) :
+  'passing a bare name as 'component' to model.extract()' is deprecated.
+Use 'the string "something"' instead.
+See help("Deprecated")
+[1] TRUE
 > 
 > 
 > 
@@ -10762,17 +10773,17 @@ NA        0    3    0
  $ log(Volume): num  2.33 2.33 2.32 2.8 2.93 ...
  $ log(Height): num  4.25 4.17 4.14 4.28 4.39 ...
  $ log(Girth) : num  2.12 2.15 2.17 2.35 2.37 ...
- - attr(*, "terms")=Classes 'terms', 'formula'  language log(Volume) ~ log(Height) + log(Girth)
+ - attr(*, "terms")= Classes 'terms', 'formula' language log(Volume) ~ log(Height) + log(Girth)
   .. ..- attr(*, "variables")= language list(log(Volume), log(Height), log(Girth))
   .. ..- attr(*, "factors")= int [1:3, 1:2] 0 1 0 0 0 1
-  .. .. ..- attr(*, "dimnames")=List of 2
+  .. .. ..- attr(*, "dimnames")= List of 2
   .. .. .. ..$ : chr [1:3] "log(Volume)" "log(Height)" "log(Girth)"
   .. .. .. ..$ : chr [1:2] "log(Height)" "log(Girth)"
   .. ..- attr(*, "term.labels")= chr [1:2] "log(Height)" "log(Girth)"
   .. ..- attr(*, "order")= int [1:2] 1 1
   .. ..- attr(*, "intercept")= int 1
   .. ..- attr(*, "response")= int 1
-  .. ..- attr(*, ".Environment")=<environment: R_GlobalEnv> 
+  .. ..- attr(*, ".Environment")= <environment: R_GlobalEnv> 
   .. ..- attr(*, "predvars")= language list(log(Volume), log(Height), log(Girth))
   .. ..- attr(*, "dataClasses")= Named chr [1:3] "numeric" "numeric" "numeric"
   .. .. ..- attr(*, "names")= chr [1:3] "log(Volume)" "log(Height)" "log(Girth)"
@@ -11787,7 +11798,7 @@ $nDcentral
 > myenv$x    <- seq(-3., 3., length.out = 31)
 > nD <- numericDeriv(quote(pnorm(x, mean, sd)), c("mean", "sd"), myenv)
 > str(nD)
- num [1:31] 0.00135 0.00256 0.00466 0.0082 0.0139 ...
+num [1:31] 0.00135 0.00256 0.00466 0.0082 0.0139 ...
  - attr(*, "gradient")= num [1:31, 1:2] -0.00443 -0.00792 -0.01358 -0.02239 -0.03547 ...
 > 
 > ## Visualize :
@@ -12923,14 +12934,14 @@ attr(,"class")
 $linkfun
 function (mu) 
 mu^lambda
-<bytecode: 0x564f16fadfa0>
-<environment: 0x564f16f2e1e8>
+<bytecode: 0x55b23c2cdca0>
+<environment: 0x55b23c348ee8>
 
 $linkinv
 function (eta) 
 pmax(eta^(1/lambda), .Machine$double.eps)
-<bytecode: 0x564f16fade50>
-<environment: 0x564f16f2e1e8>
+<bytecode: 0x55b23c2cdb50>
+<environment: 0x55b23c348ee8>
 
 > 
 > 
@@ -16441,16 +16452,16 @@ Contrast 1 Contrast 2 Contrast 3
 > ## Show the argument list of each self-starting function:
 > str(fSS, give.attr = FALSE)
 List of 10
- $ SSasymp    :function (input, Asym, R0, lrc)  
- $ SSasympOff :function (input, Asym, lrc, c0)  
- $ SSasympOrig:function (input, Asym, lrc)  
- $ SSbiexp    :function (input, A1, lrc1, A2, lrc2)  
- $ SSfol      :function (Dose, input, lKe, lKa, lCl)  
- $ SSfpl      :function (input, A, B, xmid, scal)  
- $ SSgompertz :function (x, Asym, b2, b3)  
- $ SSlogis    :function (input, Asym, xmid, scal)  
- $ SSmicmen   :function (input, Vm, K)  
- $ SSweibull  :function (x, Asym, Drop, lrc, pwr)  
+ $ SSasymp    : function (input, Asym, R0, lrc)  
+ $ SSasympOff : function (input, Asym, lrc, c0)  
+ $ SSasympOrig: function (input, Asym, lrc)  
+ $ SSbiexp    : function (input, A1, lrc1, A2, lrc2)  
+ $ SSfol      : function (Dose, input, lKe, lKa, lCl)  
+ $ SSfpl      : function (input, A, B, xmid, scal)  
+ $ SSgompertz : function (x, Asym, b2, b3)  
+ $ SSlogis    : function (input, Asym, xmid, scal)  
+ $ SSmicmen   : function (input, Vm, K)  
+ $ SSweibull  : function (x, Asym, Drop, lrc, pwr)  
 > 
 > 
 > 
@@ -16759,7 +16770,7 @@ List of 21
  $ w         : num [1:19] 2 2 1 1 3 2 4 4 4 3 2 3 4 3 5 ...
  $ yin       : num [1:19] 6 13 16 10 26 22.5 21.5 35 ...
  $ tol       : num 7e-06
- $ data      :List of 3
+ $ data      : List of 3
   ..$ x: num [1:50] 4 4 7 7 8 9 10 10 10 11 11 12 12 12 12 ...
   ..$ y: num [1:50] 2 10 4 22 16 10 18 26 34 17 28 14 20 24 28 ...
   ..$ w: num 1
@@ -16777,7 +16788,7 @@ List of 21
  $ iparms    : Named int [1:5] 1 0 11 0 NA
   ..- attr(*, "names")= chr [1:5] "icrit" "ispar" "iter" "" "errorI"
  $ auxM      : NULL
- $ fit       :List of 5
+ $ fit       : List of 5
   ..$ knot : num [1:25] 0 0 0 0 0.14286 0.19048 0.2381 0.28571 ...
   ..$ nk   : int 21
   ..$ min  : num 4
@@ -17131,7 +17142,7 @@ Warning in spline(x, y, n = 201, method = "periodic") :
 > y <- sin((x-0.5)*pi)
 > f <- splinefun(x, y)
 > ls(envir = environment(f))
-[1] "z"
+[1] "meth" "z"   
 > splinecoef <- get("z", envir = environment(f))
 > curve(f(x), 1, 10, col = "green", lwd = 1.5)
 > points(splinecoef, col = "purple", cex = 2)
@@ -17190,8 +17201,9 @@ Max.     2.00  1.03072752
 > x. <- sort(runif(n)) ; y. <- cumsum(abs(rnorm(n)))
 > plot(x., y.)
 > curve(splinefun(x., y.)(x), add = TRUE, col = 2, n = 1001)
-> curve(splinefun(x., y., method = "monoH.FC")(x), add = TRUE, col = 3, n = 1001)
-> curve(splinefun(x., y., method = "hyman")   (x), add = TRUE, col = 4, n = 1001)
+> curve(splinefun(x., y., method = "monoH.FCv1")(x), add = TRUE, col = 3, n = 1001)
+> curve(splinefun(x., y., method = "monoH.FCv2")(x), add = TRUE, col = 5, n = 1001)
+> curve(splinefun(x., y., method = "hyman")     (x), add = TRUE, col = 4, n = 1001)
 > legend("topleft",
 +        paste0("splinefun( \"", c("fmm", "monoH.FC", "hyman"), "\" )"),
 +        col = 2:4, lty = 1, bty = "n")
@@ -17201,20 +17213,28 @@ Max.     2.00  1.03072752
 > f <- c(0, 2.76429e-5, 4.37498e-2, 0.169183, 0.469428, 0.943740,
 +        0.998636, 0.999919, 0.999994)
 > s0 <- splinefun(x., f)
-> s1 <- splinefun(x., f, method = "monoH.FC")
+> s1.<- splinefun(x., f, method = "monoH.FCv1")
+> s1 <- splinefun(x., f, method = "monoH.FCv2")
 > s2 <- splinefun(x., f, method = "hyman")
 > plot(x., f, ylim = c(-0.2, 1.2))
-> curve(s0(x), add = TRUE, col = 2, n = 1001) -> m0
-> curve(s1(x), add = TRUE, col = 3, n = 1001)
-> curve(s2(x), add = TRUE, col = 4, n = 1001)
+> curve(s0 (x), add = TRUE, col = 2, n = 1001) -> m0
+> curve(s1.(x), add = TRUE, col = 3, n = 1001)
+> curve(s1 (x), add = TRUE, col = 4, n = 1001)
+> curve(s2 (x), add = TRUE, col = 5, n = 1001)
 > legend("right",
-+        paste0("splinefun( \"", c("fmm", "monoH.FC", "hyman"), "\" )"),
-+        col = 2:4, lty = 1, bty = "n")
++        paste0("splinefun( \"", c("fmm", paste0("monoH.FCv",1:2), "hyman"), "\" )"),
++        col = 2:5, lty = 1, bty = "n")
 > 
 > ## they seem identical, but are not quite:
 > xx <- m0$x
 > plot(xx, s1(xx) - s2(xx), type = "l",  col = 2, lwd = 2,
-+      main = "Difference   monoH.FC - hyman"); abline(h = 0, lty = 3)
++      main = "Difference   monoH.FCv2 - hyman"); abline(h = 0, lty = 3)
+> ## but old and new monoH.FC are the same here:
+>           table(s1(xx) == s1.(xx))
+
+TRUE 
+1001 
+> stopifnot(all.equal(s1(xx), s1.(xx), tolerance = 1e-15))
 > 
 > x <- xx[xx < 10.2] ## full range: x <- xx .. does not show enough
 > ccol <- adjustcolor(2:4, 0.8)
@@ -17222,10 +17242,38 @@ Max.     2.00  1.03072752
 +         lwd = 2, col = ccol, type = "l", ylab = quote({{f*second}(x)}^2),
 +         main = expression({{f*second}(x)}^2 ~" for the three 'splines'"))
 > legend("topright",
-+        paste0("splinefun( \"", c("fmm", "monoH.FC", "hyman"), "\" )"),
++        paste0("splinefun( \"", c("fmm", "monoH.FCv2", "hyman"), "\" )"),
 +        lwd = 2, col  =  ccol, lty = 1:3, bty = "n")
 > ## --> "hyman" has slightly smaller  Integral f''(x)^2 dx  than "FC",
 > ## here, and both are 'much worse' than the regular fmm spline.
+> 
+> ## Showing that "monoH.FC" (= "monoH.FCv1") is not always good enough:
+> x <- cumsum(c(0, 6.75^(0:3), 8*6.75^3))
+> f1 <- splinefun(x, 0:5, method = "monoH.FCv1") # 'v1': no warning
+> f2 <- splinefun(x, 0:5, method = "monoH.FCv2")
+> ## f1() & f2():
+> stopifnot(f1(x) == 0:5, f2(x) == 0:5) # both *are* interpolating perfectly
+> plot(f1, min(x),max(x))
+> curve(f2(x), col=2, add=TRUE)
+> points(x, 0:5, cex=2, pch = 21, bg=adjustcolor("skyblue", 1/2))
+> ## The slopes <==> deriv = 1 :
+> xx <- seq(0, x[6], length.out = 10001)[-1] # not 0 (for log="x")
+> s <- \(x) signif(x, digits = 4)
+> df1 <- f1(xx, deriv=1); s(range(df1)) # -5.887e-5  1.139
+[1] -5.887e-05  1.139e+00
+> df2 <- f2(xx, deriv=1); s(range(df2)) # 0.0002179  1.182
+[1] 0.0002179 1.1820000
+> stopifnot(df1 > -1e-4, df2 > 1e-4)
+> ## visualize  s1'(x) und s2'(x)   where s1'(.) goes below the x-axis, i.e., is negative :
+> plt2 <- function() {
++     legend("topright", expression({f1*minute}(x), {f2*minute}(x)), 
++            lty=1:2, col=1:2, text.col=1:2, bty="n")
++     abline(h=0, lty=3, col="gray20")
++     rug(x[-1], lwd=3, col="skyblue")
++ }; yli <- c(-1,7) * 2^-13
+> matplot(xx, cbind(df1,df2), type="l", ylab="f'(x)",          ylim= 6*yli); plt2()
+> matplot(xx, cbind(df1,df2), type="l", ylab="f'(x)",          ylim=   yli); plt2()
+> matplot(xx, cbind(df1,df2), type="l", ylab="f'(x)", log="x", ylim= 2*yli); plt2()
 > 
 > 
 > 
@@ -17323,8 +17371,8 @@ Step function with continuity 'f'= 0.2 ,  3 knots at
 > unclass(sfun0)
 function (v) 
 .approxfun(x, y, v, method, yleft, yright, f, na.rm)
-<bytecode: 0x564f16411288>
-<environment: 0x564f12eb36c8>
+<bytecode: 0x55b23ca170c8>
+<environment: 0x55b23c27f130>
 attr(,"call")
 stepfun(1:3, y0, f = 0)
 > ls(envir = environment(sfun0))
@@ -18913,8 +18961,53 @@ search in [0,2]
  .. modified lower,upper: (      -0.000127,           4.54)
  .. modified lower,upper: (      -0.000255,            7.1)
  .. modified lower,upper: (      -0.000511,          12.22)
-> stopifnot(all.equal(u1$root, 11, tolerance = 1e-5),
-+           all.equal(u2$root, 12, tolerance = 6e-6))
+> 
+> ## negative tol ==> no convergence checking, just 'maxiter' iterations:
+> ## IGNORE_RDIFF_BEGIN
+> str(u1.12 <- uniroot(f1, c(7, 14), tol = -1, maxiter = 12))
+List of 5
+ $ root      : num 11
+ $ f.root    : num 3.41e-06
+ $ iter      : int 12
+ $ init.it   : int NA
+ $ estim.prec: num 0.000517
+> ## IGNORE_RDIFF_END
+> ## Note how you can trace() the function called:
+> trace(f1, tracer = quote(cat(sprintf("calling f1(x=%19.13f)\n", x))), print=FALSE)
+[1] "f1"
+> ## IGNORE_RDIFF_BEGIN
+> str(u1. <- uniroot(f1, c(7, 14)), digits.d = 9)
+calling f1(x=    7.0000000000000)
+calling f1(x=   14.0000000000000)
+calling f1(x=   12.5362997658080)
+calling f1(x=    9.7681498829040)
+calling f1(x=   11.2551045549739)
+calling f1(x=   10.9901487333823)
+calling f1(x=   11.0003402076287)
+calling f1(x=   11.0000004519588)
+calling f1(x=   10.9999394168026)
+List of 5
+ $ root      : num 11.0000005
+ $ f.root    : num -8.15007663e-08
+ $ iter      : int 7
+ $ init.it   : int NA
+ $ estim.prec: num 6.10351563e-05
+> ## IGNORE_RDIFF_END
+> untrace(f1)
+> ## tol = eps = 0: "risky" in hard (non-smooth) cases; full accuracy in good ones:
+> u1ful <- uniroot(f1, c(7,14), tol = 0, eps = 0)
+> u1t0  <- uniroot(f1, c(7,14), tol = 0)#eps > 0
+> cbind(d.x = c(full = u1ful$  root, tol0 = u1t0$  root) - 11,
++       f_x = c(       u1ful$f.root,        u1t0$f.root)      ) # typically all exactly 0
+     d.x f_x
+full   0   0
+tol0   0   0
+> stopifnot(exprs = {
++    all.equal(u1$root, 11,         tolerance = 1e-5)
++    all.equal(u1[1:3], u1.12[1:3], tolerance = 1e-5)
++    all.equal(u1t0$root, 11,       tolerance = 1e-11)# (typically 0, i.e., 'exact')
++    all.equal(u2$root,   12,       tolerance = 2e-6) # 5.67e-7
++ })
 > 
 > ## The *danger* of interval extension:
 > ## No way to find a zero of a positive function, but
@@ -19367,7 +19460,7 @@ difference in location
 data:  -2:12
 V = 112, p-value = 0.001465
 alternative hypothesis: true location is not equal to 0
-95.5 percent confidence interval:
+95.4 percent confidence interval:
  2.5 7.5
 sample estimates:
 (pseudo)median 
@@ -19954,7 +20047,7 @@ Number of Fisher Scoring iterations: 6
 > cleanEx()
 > options(digits = 7L)
 > base::cat("Time elapsed: ", proc.time() - base::get("ptime", pos = 'CheckExEnv'),"\n")
-Time elapsed:  3.735 0.1 3.85 0 0 
+Time elapsed:  5.153 0.146 5.305 0 0 
 > grDevices::dev.off()
 null device 
           1 

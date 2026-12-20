@@ -656,6 +656,17 @@ static bool needsparens(PPinfo mainop, SEXP arg, unsigned int left,
 	    return true;
 	}
     }
+    else if (ATTRIB(arg) == R_NilValue && length(arg) == 1 &&
+	     ((TYPEOF(arg) == REALSXP && REAL(arg)[0] < 0) ||
+	      (TYPEOF(arg) == INTSXP && INTEGER(arg)[0] != NA_INTEGER &&
+	       INTEGER(arg)[0] < 0))) {
+	/* a negative constant deparses with a unary minus, so it binds
+	   like one: call("^", -2, 2) must become (-2)^2, not -2^2.
+	   NA_INTEGER is INT_MIN and must be excluded explicitly; NA_real_
+	   and NaN already fail the < 0 test. */
+	return (left && mainop.precedence > PREC_SIGN)
+	    || (deepLeft && deepLeft > PREC_SIGN);
+    }
     return false;
 }
 
@@ -1122,6 +1133,7 @@ static void deparse2buff(SEXP s, LocalParseData *d)
 	    if (doquote) {
 		print2buff("quote(", d);
 		d->opts &= SIMPLE_OPTS;
+		fnarg = true; // s is the argument of quote()
 	    } else { // `~`
 		d->opts &= ~QUOTEEXPRESSIONS;
 	    }
@@ -1904,8 +1916,10 @@ static void vec2buff(SEXP v, LocalParseData *d,
 	linebreak(&lbreak, d);
 	if(do_names) // put '<tag> = '
 	    deparse2buf_name(nv, i, d);
-	if (!src2buff(sv, i, d))
+	if (!src2buff(sv, i, d)) {
+	    d->fnarg = true;
 	    deparse2buff(VECTOR_ELT(v, i), d);
+	}
     }
     if (lbreak)
 	d->indent--;

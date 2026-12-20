@@ -189,8 +189,10 @@ int nextDevice(int from)
     else {
 	int i = from;
 	int nextDev = 0;
-	while ((i < (R_MaxDevices-1)) && (nextDev == 0))
-	    if (active[++i]) nextDev = i;
+	/* from < 0 would index before active[] */
+	if (i >= 0)
+	    while ((i < (R_MaxDevices-1)) && (nextDev == 0))
+		if (active[++i]) nextDev = i;
 	if (nextDev == 0) {
 	    /* start again from 1 */
 	    i = 0;
@@ -270,7 +272,8 @@ int selectDevice(int devNum)
 	gdd = GEcurrentDevice(); /* will start a device if current is null */
 	if (!NoDevices()) /* which it always will be */
 	    if (gdd->dev->activate) gdd->dev->activate(gdd->dev);
-	return devNum;
+	/* not devNum: selecting the null device (0) opened a new one */
+	return R_CurrentDevice;
     }
     else
 	return selectDevice(nextDevice(devNum));

@@ -4546,8 +4546,8 @@ next_char:
 	    int clen = utf8clen(*i_buf);
 	    wchar_t wc;
 	    int res =
-		(int) utf8toucs(&wc, i_buf); // gives -1 for a conversion error
-	    if (res != -1) {
+		(int) utf8toucs(&wc, i_buf); // negative for a conversion error
+	    if (res > 0) {
 		R_wchar_t ucs = wc;
 		R_CheckStack2(clen + 1);
 		char badchar[clen + 1];
@@ -4843,7 +4843,19 @@ static void PS_fill(SEXP path, int rule, const pGEcontext gc, pDevDesc dd) {}
 static void PS_fillStroke(SEXP path, int rule, const pGEcontext gc, 
                           pDevDesc dd) {}
 
-static SEXP PS_capabilities(SEXP capabilities) { return capabilities; }
+static SEXP PS_capabilities(SEXP capabilities) {
+    /* None of these features are supported (see the stubs above),
+       so say so rather than leaving them as NA (unknown) */
+    SET_VECTOR_ELT(capabilities, R_GE_capability_patterns, ScalarInteger(0));
+    SET_VECTOR_ELT(capabilities, R_GE_capability_clippingPaths, ScalarInteger(0));
+    SET_VECTOR_ELT(capabilities, R_GE_capability_masks, ScalarInteger(0));
+    SET_VECTOR_ELT(capabilities, R_GE_capability_compositing, ScalarInteger(0));
+    SET_VECTOR_ELT(capabilities, R_GE_capability_transformations, ScalarInteger(0));
+    SET_VECTOR_ELT(capabilities, R_GE_capability_paths, ScalarInteger(0));
+    /* Lack of "glyph" and "varaibleFonts" support 
+     * is inferred from device version */
+    return capabilities;
+}
 
 
 /***********************************************************************
@@ -5158,7 +5170,7 @@ static void catDefn(char* buf, int i, PDFDesc *pd)
     /* Grow definition string if necessary) */
     if (len + buflen + 1 >= pd->definitions[i].nchar) {
 	void *tmp;
-        pd->definitions[i].nchar = pd->definitions[i].nchar + DEFBUFSIZE;
+        pd->definitions[i].nchar = (int)(len + buflen + 1);
 	tmp = realloc(pd->definitions[i].str, 
                       (pd->definitions[i].nchar)*sizeof(char));
 	if (!tmp) error(_("failed to increase definition string (shut down PDF device)"));
@@ -5822,6 +5834,7 @@ static SEXP addPattern(SEXP pattern, PDFDesc *pd)
     return ref;
 }
 
+#if 0
 static int countPatterns(PDFDesc *pd) 
 {
     int i, count = 0;
@@ -5833,6 +5846,7 @@ static int countPatterns(PDFDesc *pd)
     }
     return count;
 }
+#endif
 
 /***********************************************************************
  * Stuff for (clipping) paths
@@ -7899,7 +7913,7 @@ static int PDFwriteResourceDictionary(int objOffset, bool endpage,
 static void PDF_endfile(PDFDesc *pd)
 {
     int i, startxref, tempnobj, nfonts, cidnfonts, firstencobj;
-    int nraster, nmask, npattern;
+    int nraster, nmask, ndefn;
 
     /* object 3 lists all the pages */
 
@@ -7915,13 +7929,13 @@ static void PDF_endfile(PDFDesc *pd)
 
     /* Object 4 is the standard resources dict for each page */
 
-    /* Count how many images and masks and patterns */
+    /* Count how many images and masks and definitions */
     nraster = pd->numRasters;
     nmask = pd->numMasks;
-    npattern = countPatterns(pd);
+    ndefn = pd->numDefns;
 
-    if(pd->nobjs + nraster + nmask + npattern + 500 >= pd->max_nobjs) {
-	int new =  pd->nobjs + nraster + nmask + npattern + 500;
+    if(pd->nobjs + nraster + nmask + ndefn + 500 >= pd->max_nobjs) {
+	int new =  pd->nobjs + nraster + nmask + ndefn + 500;
 	void *tmp = realloc(pd->pos, new * sizeof(int));
 	if(!tmp)
 	    error("unable to increase object limit: please shutdown the pdf device");

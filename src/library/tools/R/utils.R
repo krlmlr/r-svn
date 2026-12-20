@@ -1350,6 +1350,7 @@ function(include_group_generics = TRUE)
           "&", "|", "!",
           "==", "!=",
           "<", "<=", ">=", ">",
+          "logaddexp", "logsubexp",
           ## Group 'Summary':
           "all", "any", "sum", "prod", "max", "min", "range",
           ## Group 'Complex':
@@ -1867,7 +1868,8 @@ function(parent = parent.frame(), fixup = FALSE)
     if(fixup) {
         ## now fixup the operators from (e1,e2) to (x,y)
         for(f in c('+', '-', '*', '/', '^', '%%', '%/%', '&', '|',
-                   '==', '!=', '<', '<=', '>=', '>')) {
+                   '==', '!=', '<', '<=', '>=', '>',
+                   "logaddexp", "logsubexp")) {
             fx <- get(f, envir = env)
             formals(fx) <- alist(x=, y=)
             assign(f, fx, envir = env)
@@ -1913,9 +1915,9 @@ function(parent = parent.frame())
 .make_RFC_4646_langtag_regexp <-
 function()
 {
-    ## See <https://www.ietf.org/rfc/rfc4646.html>.
+    ## See <https://www.rfc-editor.org/info/rfc4646/>.
     ## Language tags can be of the form (in ABNF, see
-    ## <https://tools.ietf.org/rfc/rfc4234.txt>): 
+    ## <https://www.rfc-editor.org/info/rfc4234/>): 
     ##   langtag / privateuse / grandfathered
     ## where
     ##   privateuse    = ("x"/"X") 1*("-" (1*8alphanum))
@@ -3000,6 +3002,22 @@ function(file, x = readBin(file, 'raw', file.size(file)))
     .Call(C_Rbase64_encode, x)
 }
 
+### ** .guess_compression_type
+
+.guess_file_compression_type <-
+function(files)
+{
+    names(files) <- files
+    vapply(files, function(p) {
+        magic <- readBin(p, "raw", n = 5)
+        if(all(magic[1:2] == c(0x1f, 0x8b))) "gzip"
+        else if(rawToChar(magic[1:3]) == "BZh") "bzip2"
+        else if(magic[1L] == 0xFD && rawToChar(magic[2:5]) == "7zXZ") "xz"
+        else if(all(magic[1:4] == c(0x28, 0xB5, 0x2F, 0xFD))) "zstd"
+        else if(grepl("RD[ABX][1-9]", rawToChar(magic), useBytes = TRUE)) "none"
+        else "unknown"
+    }, "")
+}
 
 ### Local variables: ***
 ### mode: outline-minor ***

@@ -8,18 +8,15 @@
 \section{\Rlogo Changes in R-devel}{
   \subsection{Significant User-Visible Changes}{
     \itemize{
-      \item \code{read.dcf()} and \code{write.dcf()} now treat \abbr{DCF}
-      files (such as package \file{DESCRIPTION} and repository
-      \file{PACKAGES} files) as \abbr{UTF-8}, as required by the Debian
-      control file format.  \code{read.dcf()} returns values in
-      \abbr{UTF-8} and \code{write.dcf()} always writes \abbr{UTF-8}
-      regardless of the session locale; bytes which are not valid
-      \abbr{UTF-8} are preserved by escaping them as \samp{<xx>} rather
-      than being re-encoded via a \samp{Encoding} field.  As a
-      consequence, the \code{useBytes} argument of \code{write.dcf()} is
-      ignored, and non-\abbr{UTF-8} \file{DESCRIPTION} files (e.g. those
-      declaring \samp{Encoding: latin1}) are no longer re-encoded on
-      reading.
+      \item \acronym{DCF} files such as package \file{DESCRIPTION} and
+      repository \file{PACKAGES} files are now treated as \abbr{UTF-8},
+      as required by the Debian control file format.  \code{read.dcf()}
+      and \code{write.dcf()} substitute bytes which are not valid
+      \abbr{UTF-8} by hex codes (\samp{<xx>}).  The \code{useBytes}
+      argument of \code{write.dcf()} is ignored.  An \samp{Encoding}
+      field in the \file{DESCRIPTION} file is no longer used to
+      re-encode the other fields when installing the package.
+      %(\code{packageDescription()} currently still re-encodes.)
 
       \item Fixing \code{rbinom()}, see \PR{19049} below, to reproduce
       old results needs \code{RNGkind()} to get a new \code{binom.kind}
@@ -115,15 +112,102 @@
       shortcutting \code{diag(chol2inv(.))}, wished for with a patch and
       reproducible analysis in \PR{19177} by \I{Adam Marstrand}.
 
+      \item Dynamic HTML help pages are postprocessed to link function
+      arguments in the Usage section to their documentation in the
+      Arguments section.
+
+      \item The X11 on-screen devices now supports history navigation
+      through (customizable) key bindings.
+
+      \item \code{model.matrix.default()} now catches and names an
+      unsuitable factor before calling \code{contrasts<-} (\PR{19148}),
+      and no longer warns about unused elements of \code{contrasts.arg}
+      (\PR{18313}, obviating an all too common workaround using
+      \code{suppressWarnings}).
+
+      \item \code{as.vector} gains methods for classes \code{Date},
+      \code{POSIXct}, and \code{difftime} that call methods for
+      \code{as.list} or \code{as.character} when \code{mode="list"} or
+      \code{"character"}.  The method for class \code{POSIXlt} is
+      changed to do the same and for all other modes work via class
+      \code{POSIXct}, a corollary being that
+      \code{as.vector(., mode="double")} now works as
+      \code{as.double(.)} rather than signalling an error.
+
+      \item Utility functions \code{getNamespaceVersion()} and
+      \code{getNamespaceName()} now return \emph{un}named strings, as
+      suggested by \I{Pavel Krivitsky} on R-devel.
+
+      \item \code{seq.int} uses a compact representation for unit-spaced
+      sequences of integers, now also in usage with \code{length.out}
+      or \code{along.with} not missing, fulfilling the wish of
+      \I{Hugo Gruson} (\PR{19282}).
+
+      \item \code{duplicated()}, \code{unique()} etc, become much faster for
+      the case of a long latin1 encoded string among smaller UTF-8 and ASCII
+      encoded ones, thanks to \I{Kevin Ushey}'s report and patch in \PR{19329}.
+
+      \item \code{format(<chr>)}, \code{encodeString()}, etc, have become
+      considerably faster in some cases, thanks to \I{Kevin Ushey}'s
+      \PR{19338}.
+
+      \item As documented, the formula interface of \code{free1way()}
+      interprets ordered grouping factors as unordered ones.  The
+      corresponding \code{model.frame()} and \code{model.matrix()}
+      methods now also return unordered groups and corresponding
+      treatment contrasts.  The same applies to blocks.
+
+      \item \code{uniroot()} gets a new argument \code{eps =
+	.Machine$double.eps}, the \emph{relative} convergence tolerance which
+      was previously hard coded (in C).  Additionally, a negative tolerance
+      such as \code{uniroot(fn, ...., tol = -1)} now means to run \code{maxiter}
+      root finding iterations without any convergence check.  Also, the
+      function \code{fn()} is called once less now, getting `f(root)` from C.
+
+      \item New primitive functions \code{logaddexp}, \code{logsubexp},
+      and \code{logsumexp}, fulfilling the wish of \I{Ben Bolker} in
+      \PR{18651}.  \code{logaddexp} and \code{logsubexp} compute the
+      logarithm of the sum or difference of two positive real numbers
+      given their logarithms.  They are internally S3 and S4 generic,
+      belonging to the \code{Ops} group.  \code{logsumexp} computes the
+      logarithm of the sum of a set of real numbers given their signs
+      and the logarithms of their absolute values.  It is internally S3
+      and S4 generic, belonging to the \code{Summary} group.
+
+      \item The \code{useDynLib()} directive in \file{NAMESPACE} files
+      gains arguments \code{.useDynamicLookup} and \code{.forceSymbols}
+      (logical flags), which have the same effect as calling
+      \code{R_useDynamicSymbols()} and \code{R_forceSymbols()} in the
+      package's initialization routine.
+
+      \item New \code{t_or_Sys.time(t)} utility with \code{t} defaulting
+      to the \env{SOURCE_DATE_EPOCH} environment variable allows to provide
+      \dQuote{reproducible builds} of \R, thanks to \I{Dirk Eddelbuettel}'s
+      \PR{19417} and 5 previous \acronym{PR}s.
+
+      \item \code{license()} or \code{licence()} now \emph{return} the
+      licence text.
+
+      \item \pkg{methods} package internals \code{.updateMethodsInTable()}
+      and \code{.resetInheritedMedthods()} became more efficient, speeding
+      up \code{loadNamespace(<pkg>)} for S4 using packages, thanks to
+      \I{Michael Chirico}'s \PR{19237} and \PR{19239}.
     }
   }
 
   \subsection{Installation on a Unix-Alike}{
     \itemize{
+      \item \command{configure} now checks that \command{find} is
+      available, as building \R otherwise fails without an informative
+      error message.
+
       \item Installing \R (creating \file{libR.pc}) no longer fails with a
       \command{sed} error when the new \option{--package-metadata} linker flag
       is involved; an \samp{s}-command delimiter other than \samp{:} was needed
       (\PR{19060}, thanks to \I{Jeroen Ooms} and \I{Dirk Eddelbuettel}).
+
+      \item \code{libzstd} is required.  For \R 4.7.0 only, this can be
+      circumvented by configuring with \option{--without-libzstd}.
     }
   }
 
@@ -155,6 +239,25 @@
       is now documented in the R Internals manual.  This is supplemented by
       \env{PKG_BUILD_DIR_BARE} to use \env{PKG_BUILD_DIR} as the
       unpacking directory without adding a random path component.
+
+      \item \command{R CMD check} now \samp{NOTE}s packages listed more
+      than once in a dependency field other than to give a version
+      range, e.g., \samp{Imports: utils, stats, utils} (\PR{19256}).
+
+      \item \command{R CMD check} can now be told to skip checking for
+      differences from example reference output by setting the
+      environment variable \env{_R_CHECK_RDIFF_EXAMPLES_} to a false
+      value; useful for extra checks (e.g., \option{--run-donttest}
+      or \sQuote{\I{noSuggests}}) where differences are expected.
+
+      \item \command{R CMD check} can optionally (and enabled by
+      \option{--as-cran}) report help pages listing \samp{\arguments}
+      without a \samp{\usage} declaration by setting the environment
+      variable \env{_R_CHECK_RD_CONTENTS_USAGE_} to a true value.
+      The related customization variable \env{_R_CHECK_RD_CONTENTS_VALUE_}
+      (already available since \R 4.6.0, but not enabled by default)
+      controls the reporting of missing \samp{\value} sections, see
+      \code{RShowDoc("R-ints#Tools")}.
     }
   }
 
@@ -164,6 +267,42 @@
       substitute \code{attributes}' names \code{".Dim", ".Dimnames", ".Names", ".Tsp", ".Label"}
       in favour of the respective \code{"dim", "dimnames", "names", "tsp", "levels"}
       names.
+
+      \item Using \code{structure()} to add a \code{"factor"} class no
+      longer ensures that numeric codes are given integer storage mode.
+
+      \item S4 classes \code{"standardGeneric"},
+      \code{"standardGenericWithTrace"}, and
+      \code{"nonstandardGenericFunction"} from package \pkg{methods} are
+      deprecated.  \code{setGeneric} and \code{trace} continue to create
+      objects from these classes, but user and package code testing for
+      such objects must be adapted to test only for inheritance from
+      superclasses \code{"genericFunction"} and \code{"traceable"},
+      conditioning on \code{body(.)} only if needed.  It is intended
+      that from \R{} 4.8.0, \code{setGeneric} will create objects of
+      class \code{"genericFunction"}, and \code{trace} (without
+      \code{signature}) will create objects of class
+      \code{"genericFunctionWithTrace"}.  Deprecated class definitions
+      will remain as stubs to be removed later.\cr
+      \cr
+      S4 classes \code{"nonstandardGeneric"},
+      \code{"nonstandardGenericWithTrace"}, and
+      \code{"nonstandardGroupGenericFunction"} from package
+      \pkg{methods} are deprecated and may be removed in \R{} 4.8.0.
+      Objects from these classes cannot be created by conventional usage
+      of \code{setGeneric}, \code{setGroupGeneric}, or \code{trace}, so
+      they are effectively unused.\cr
+      \cr
+      For details, see \code{deprecated?methods}.
+
+      \item Passing a name (rather than a character string) as
+      \code{component} to \code{model.extract()}, as in
+      \code{model.extract(\var{mf}, weights)}, is deprecated.  The warning
+      recommends \code{model.response()}, \code{model.weights()} or
+      \code{model.offset()} for those three components;
+      \code{model.extract(\var{mf}, "weights")} now also uses
+      \code{model.weights()}.
+      (\PR{19366}, with analysis and patch by \I{Ashish Tiwari})
     }
   }
 
@@ -362,16 +501,329 @@
       inside a masked \code{viewport}. Thanks to \I{Trevor Davis}' patch
       proposal in \PR{19075}.
 
-      \item Long stringed error messages are now protected from premature
-      garbage collection, fixing \PR{19210}, reported and analyzed by
-      \I{Yuancheng Jiang}.
+      \item \code{trace} with non-\code{NULL} \code{exit} replaced
+      rematched S4 method definitions with non-rematched ones that
+      evaluated \code{exit} twice, first on \code{.local} exit and again
+      on method exit.
+
+      \item When tracing rematched S4 methods, \code{trace} could insert
+      a call \code{trace(.local, tracer=, exit=, \dots)} with improper
+      \code{tracer} and \code{exit} components.  Thanks to \I{Hao Wang} for
+      the report (\PR{18707}).
+
+      \item Fixes for \code{grid.pack(row.after=)}
+      (and \code{row.before} and \code{col.after} and
+      \code{col.before}) and \code{grid.pack(dynamic=TRUE)}.
+      Thanks to \I{Athenkosi Nkonyeni} for reports.
+
+      \item \code{parse_Rd()} should no longer leak memory when errors are
+      raised, thanks to \I{Kevin Ushey}'s report and patch in \PR{19184}.
+
+      \item \code{delete.response} inadvertently converted indices
+      (attributes \code{response}, \code{offset}, \code{specials}) from
+      integer to double.  It also replaced \code{NULL} components of
+      \code{specials} with \code{logical(0L)}.
+
+      \item \code{delete.response} did not modify optional attribute
+      \code{dataClasses}.
+
+      \item When interaction terms or offsets were present,
+      \code{drop.terms} and \code{[.terms} could return a \code{terms}
+      object with invalid \code{predvars} and \code{dataClasses}
+      attributes.  One consequence was that \code{x[-j]} and
+      \code{x[seq_len(n)[-j]]} could differ for objects \code{x} with
+      \code{n} terms and indices \code{j} in \code{seq_len(n)}.
+
+      \item The S4 methods for \code{initialize} with signature
+      \code{.Object="oldClass"} or \code{.Object=".environment"}
+      evaluated arguments of type \code{"symbol"} or \code{"call"} when
+      dispatching next methods, causing misbehaviour of
+      \code{new(Class, \dots)} with symbols or calls in \code{\dots}.
+      Thanks to \I{Alexis Sardá-Espinosa} for the report (\PR{16629}).
+
+      \item The S4 methods for \code{initialize} with signature
+      \code{.Object="array"}, \code{.Object="matrix"}, or
+      \code{.Object="ts"} did not give higher precedence to named
+      components of \code{\dots}, violating the convention of the
+      default method.  Thanks to \I{Dan Murphy} for the report
+      (\PR{14323}).
+
+      \item Fix for long-standing bug in Cairo raster output that sometimes
+      produced gaps between adjacent filled rectangles (\PR{16721}).
+      Thanks to \I{Dave Dixon} for the original report and to \I{Ella
+	Kaye}, \I{George Stagg}, \I{Kevin Ushey}, and \I{Ivan Krylov} for
+      contributions to the fix.
+
+      \item \code{str()}'s output puts a space (\code{" "}) after
+      \code{"<some>:"} and \code{"attr(*, \"<....>\")="} consistently now,
+      addressing \PR{18719} by \I{Dave Slager} and \I{Novica Nakov}.
+      This was achieved by no longer \emph{pre}pending spaces, such that
+      e.g., \code{str(pi)}'s output no longer starts with a space.
+
+      This should have little effect on (\command{R CMD check})s, as
+      \command{R CMD Rdiff} does \emph{not} show such differences.
+
+      \item \code{E <- evalSource(\dots, cache = FALSE)} did not create
+      S4 method tables in \code{E}, so \code{insertSource(E, \dots)} did
+      not trace S4 methods.  Thanks to \I{Takeshi Arabiki} for the
+      report (\PR{15242}).
+
+      \item \code{aperm(x, perm)} and \code{t(x)} did not support arrays
+      \code{x} of type \code{"expression"}.
+
+      \item \code{validObject(x)} coerced \code{x} to simple
+      superclasses unnecessarily.  Now validity methods for simple
+      superclasses are called with \code{x} as the argument.  Thanks to
+      \I{Hervé Pagès} for the report (\PR{17944}).
+
+      \item \code{canCoerce} did not consider an uncached implicit
+      coercion from the object class to a subclass.  Thanks to
+      \I{Hervé Pagès} for the report (\PR{16423}).
+
+      \item \code{dev.set(1)} now returns the number and name of the
+      device it opens, as documented, rather than
+      \code{c("null device" = 1)}, thanks to \I{Trevor Davis}' report
+      and patch in \PR{19281}.
+
+      \item \code{str(x)} no longer prints to full internal
+      precision when \code{x} has a class, is of type \code{double}, but
+      \code{is.numeric(x)} is false, as e.g., for \code{"difftime"} objects
+      \code{x}.  Rather, \code{str.default()} obeys its default or explicit
+      \code{digits.d} argument, fixing \PR{19294}.
+
+      \item Fix for \code{contourLines()} and \code{contour()} with
+      negative z values (\PR{19279}).  Thanks to \I{Kevin Ushey}.
+
+      \item \code{as.environment(x)} and \code{pos.to.env(x)} returned
+      a list rather than an environment for numeric \code{x} of length
+      greater than one.  Now they signal an error.  Thanks to
+      \I{Adam Berkeš} for the report (\PR{19306}).
+
+      \item \code{as(object, name)} signalled an error when
+      \code{class(object)[1]} was not formally defined and
+      \code{class(object)[-1]} contained \code{name}, never searching
+      for a method for \code{coerce} with signature
+      \code{c(from="ANY", to=name)}.  Now it searches and signals an
+      error only on failure.  Thanks to \I{Michael Chirico} for
+      the report (\PR{19023}).
+
+      \item \code{cacheMetaData(attach = FALSE)} uncached S4 generic
+      functions before S4 methods, causing error on unload for packages
+      defining methods for a \emph{group} generic function, when the
+      package defining the group generic function was not attached.
+      Thanks to \I{Michael Chirico} for the report (\PR{19079}).
+
+      \item The internal HTTP server accepts request and header lines of
+      up to 16k bytes (previously 1k) so that requests with many cookies
+      no longer fail.  This matters since browsers also send cookies set
+      by any other web application running on \samp{localhost}, as
+      cookies are not specific to a port.
+
+      \item The internal HTTP server no longer decodes \samp{+} as a
+      space in the request path (only in the query string) and no
+      longer removes dot segments from the query string.
+
+      \item The internal HTTP server now handles line endings split
+      across network packets, responds with an error instead of
+      waiting when a request or header line is too long, no longer
+      corrupts request headers over 1k bytes in total and drops
+      requests that were closed by the client before they were
+      complete.
+
+      \item The internal HTTP server now sends 1xx, 204 and 304
+      responses without a body (as required by RFC 9110), skips empty
+      response headers and responds with an error when a handler
+      returns an invalid status code.
+
+      \item The internal HTTP server now rejects requests with ambiguous
+      framing (as required by RFC 9112): \code{Transfer-Encoding} (not
+      supported), invalid or conflicting \code{Content-Length},
+      whitespace before the colon in a header field and more than one
+      \code{Host} header.  Previously such requests could be misread.
+
+      \item \code{seq.int} misbehaved when \code{length.out} was not
+      missing and \code{from} or \code{to} was
+      \code{-.Machine[["integer.max"]] - 1} or
+      \code{to} was \code{-2^.Machine[["double.digits"]]}.
+
+      \item \code{grid.multipanel()} would error
+      if zero points in a panel, including randomly within \code{R CMD
+        check}. Thanks to \I{Kevin Ushey} for report and patch.
+
+      \item \code{grid.pack()} and \code{grid.frame()} did not listen
+      to \code{redraw} argument.  Thanks to \I{Athenkosi Nkonyeni}
+      for the report.
+
+      \item More explanation and examples on row/column creation via
+      \I{subassignments} such as \code{<data.frame>$newcol[i] <- val},
+      along the report and discussions in \PR{18364}, notably by \I{Gabe
+	Becker} and \I{Suharto Anggono}.
+
+      \item Fix for segfault in \code{pdf()} graphics device when
+      closing device having used many definitions, e.g., clipping paths,
+      masks, fill patterns, or groups (\PR{19324}).
+      Thanks to \I{Gilles Colling} and \I{Ivan Krylov}.
+
+      \item Keyboard handlers for \code{getGraphicsEvent()} on the X11
+      on-screen devices now receive the documented key names in more
+      cases, and is more consistent with behaviour on \code{windows()}.
+      Specifically, \kbd{Delete}, \kbd{Home}, and the keypad navigation
+      keys now work as expected. The behaviour with Control key pressed
+      is also more correct, particularly when used with \kbd{Shift} or
+      with Caps Lock on. Thanks to report and patches in \PR{19081} by
+      \I{Trevor Davis}.
+
+      \item Hexadecimal constants of subnormal numbers such as
+      \code{c(0x1p-1024, 0x1p-1074)} are correctly parsed now (instead of
+      \dQuote{underflowing} to \code{0}). Thanks to \I{Kevin Ushey}'s
+      report and patch in \PR{19342}.
+
+      \item \code{strptime(x, format)} again sets a missing month also at
+      the beginning of year, when possible, e.g., from \code{"\%Y \%U \%w"}.
+      In such cases, it no longer warns when inferring non-\code{NA}
+      date-times.
+
+      \item Large definitions (e.g., masks, patterns, groups) on
+      \code{pdf()} device were truncated, generating invalid PDF output
+      (\PR{19323}). Thanks to \I{Gilles Colling}.
+
+      \item In \code{fisher.test()}'s 2 by 2 case, estimate and confidence
+      intervals get more accurate by applying better convergence tolerances
+      when calling \code{uniroot()}, thus fixing \PR{19293} thanks to
+      \I{Naoyuki Umetani}.  Additionally fixes error of e.g.,
+      \code{fisher.test(matrix(c(2e6,1,1,2e6), 2), conf.level = .999)}.
+
+      \item \code{graphics::xspline()} and \code{grid::grid.xspline()}
+      now error on zero-length \code{shape}, thus avoiding segfaults
+      reported in \PR{19408} and \PR{19409}. Thanks to \I{Adam Berkeš}.
+
+      \item \code{grid.newpage(clearGroups = TRUE)} now properly
+      releases groups (as in \code{grid::grid.group()}) on a graphics
+      device that supports graphics engine version exactly equal to
+      \code{R_GE_group}.  Fixes \PR{19295}.  Thanks to \I{Trevor Davis}.
+
+      \item \code{dev.next()}, \code{dev.prev()}, \code{dev.set()} and
+      \code{dev.off()} now signal an error when \code{which} is not a
+      device number in the range 1 to 63.  Previously, a negative
+      \code{which} in \code{dev.next()} or \code{dev.set()} read out of
+      bounds and could segfault (\PR{19283}. Thanks to \I{Trevor Davis}).
+
+      \item \code{splinefun(*, method = "monoH.FC")} is not always
+      returning a monotone (cubic Hilbert) spline function, shown by
+      \I{Ashley Pera} in \PR{19344}, also suggesting a more thorough
+      backtracking algorithm guaranteeing monotonicity, newly available
+      by \code{method = "monoH.FCv2"}, the old method now warning.
+
+      \item \code{dev.capabilities()} on a \code{postscript()} device now
+      reports \code{patterns}, \code{clippingPaths}, \code{masks},
+      \code{compositing}, \code{transformations} and \code{paths} as
+      \code{FALSE} (unsupported) rather than \code{NA} (unknown).
+      Thanks to \I{Trevor Davis} for the report and patch (\PR{19296}).
+
+      \item Calling \code{NextMethod} in an S3 method for \code{cbind}
+      or \code{rbind} signalled an error hence failed to dispatch any
+      next method including the internal default method (\PR{18799}).
+      Thanks to \I{Aidan Lakshman} for investigating during the 2026
+      \I{R Project Sprint}.
     }
   }
 }
 
+\section{\Rlogo Changes in R 4.6.2 patched}{
+  \subsection{New Features}{
+    \itemize{
+      \item \code{capabilities()} now reports if \code{zstd} compression
+      is supported.
+    }
+  }
+  \subsection{Installation on a Unix-Alike}{
+    \itemize{
+      \item \command{configure} now reports if \code{zstd} support was found.
 
-\section{\Rlogo Changes in R 4.6.1 patched}{
+      \item \command{configure} issues a warning if no way is found to
+      determine C dependencies, as without this updating a build is
+      unreliable, for example if \file{Rversion.h} is changed (and it
+      holds the SVN revision).  (Seen with macOS \abbr{SDK} 27.2.)
 
+      \item The way \command{configure} tests for C and Objective-C
+      \command{make} dependencies is now less fragile and works on macOS 27.2.
+
+      \item \command{configure} permits more than one version of a
+      recommended package in \file{src/library/Recommended}.
+    }
+  }
+  \subsection{Utilities}{
+    \itemize{
+      \item \command{tools/link-recommended} links the latest version
+      of a recommended package when more than one version is found in
+      \file{src/library/Recommended}.
+    }
+  }
+  \subsection{Bug Fixes}{
+    \itemize{
+      \item \code{unzip(., unzip = "internal")} no longer leaks the zip
+      handle on error, thanks to \I{Kevin Ushey}, see \PR{19233}.
+
+      \item The internal method of \code{untar()} now checks the whole path
+      of every member, so that a final component of \code{".."} or \code{"~"}
+      can no longer place a link or file outside the extraction directory;
+      rejects hard- and symbolic-link targets restored as file copies,
+      which resolve outside the extraction directory or pass through a
+      symbolic link; applies the \command{umask} to extracted files; also no longer
+      restores \samp{setuid} or \samp{setgid} permission bits.
+      Similarly, the internal method of \code{unzip()} no longer extracts
+      through symbolic links below \code{exdir}, both thanks to \I{Kevin
+      Ushey}'s report and patch in \PR{19229}.
+
+      \item \code{smooth(*, "S")} now reports a change when the last plateau it splits
+      is unchanged on its right side, so "3RS3R" and "3RSS" are correct now
+      in such cases.  Fixes \PR{19280} reported with patch by \I{Kevin Ushey}.
+
+      \item \code{runmed(<has_NA_not_at_pos_1>, na.action = "na.omit")} no
+      longer returns a \dQuote{random} smoothed value before the \code{NA},
+      fixing \PR{19300}, from the report and patch by \I{Adam Berkeš}.
+
+      \item \code{bessel[IJKY](., nu = <large>)} no longer allocate memory
+      in cases we know the current algorithm will give \code{NaN} with a
+      warning anyway, thanks to \I{Jeroen Ooms}'s \PR{19326}.
+
+      \item The internal HTTP server removes dot segments (\code{/../}
+      and \code{/./}) also when they were percent-encoded.  On Windows,
+      converts \code{\\} to the \code{/} path separator.  Paths that
+      include \code{\%00} are rejected.
+
+      \item \code{[dpq]wilcox(*, m, n)} no longer re-use hashed values when
+      (vector) \code{m} or \code{n} is decreasing, fixing \PR{19375}
+      reported with patch by \I{Tasuku Kobayashi}.
+
+      \item \command{R CMD Rd2pdf} (thus PDF manuals) did not show
+      hyphens in \samp{\\doi} link text. (\PR{19377}, by \I{Marco Maier})
+
+      \item \code{`[[<-`} (or \code{el(x) <- v}) without a subscript on a
+      call, formula or pairlist now signals an error, fixing \PR{19396} by
+      \I{Adam Berkeš}.
+
+      \item \code{predict(periodicSpline(..), deriv = -1)} errors instead
+      of segfaulting, thanks to \I{Naoyuki Umetani}'s \PR{19402}.
+
+      \item \code{print(1.2e-313)} and similar \code{format()}ting of
+      subnormal numbers now also work correctly on \samp{musl aarch64}
+      platforms, fixing \PR{19312} thanks to \I{Jeroen Ooms}'s report.
+
+      \item \code{asS4(NULL)} no longer invalidates the \R session, as the
+      S4 bit should not be set on such never-duplicated objects, fixing
+      \PR{19418} thanks to \I{Kevin Ushey}'s patch and report.
+
+      \item \code{findInterval(x, vec)} now also works when
+      \code{length(vec)} and the location found exceed \eqn{2^{30}}{2^30},
+      thanks to \I{Eric Brown}'s \PR{19424}.
+      In addition, \code{checkNA = FALSE} now also has the desired effect.
+      ----------------------- FIXME ----------------
+    }
+  }
+}
+
+\section{\Rlogo Changes in R 4.6.2}{
   \subsection{Bug Fixes}{
     \itemize{
       \item In plain-text help (\code{Rd2txt}), paragraphs are again
@@ -448,7 +900,7 @@
 
       Additionally, also by \I{Adam Berkeš}, \code{x <- rep(999,0);
 	ksmooth(x, x, x.points = 1)} no longer writes out of bounds, fixing
-      \PR{19171}.
+      \PR{19171}.  Ditto for \code{ksmooth(x, x, n.points = 0)}, \PR{19219}.
 
       \item \code{besselI(1, 1e11)} and \code{besselK(..)} now signal a
       warning and return \code{NaN} instead of typically segfaulting,
@@ -482,6 +934,25 @@
       \item \code{influence.measures()} inadvertently wasn't updated along
       with \code{dffits()}, \code{dfbetas()}, \code{covratio()}. \PR{19167} by
       \I{Amal Tawfik}.
+
+      \item If \code{wilcox.test(..., exact=TRUE)}'s p-value is close to
+      the 0 or 1 boundaries, the calculation no longer suffers severely
+      from cancellation, thanks to \I{Tasuku Kobayashi}'s reports and
+      \I{Ahmed Sattar Jabbar}'s suggestion in \PR{19144}.
+
+      \item Long stringed error messages are now protected from premature
+      garbage collection, fixing \PR{19210}, reported and analyzed by
+      \I{Yuancheng Jiang}.
+
+      \item \code{strsplit(str, perl=TRUE, bytes=TRUE)} no longer accesses
+      invalid memory in case \code{str} is an invalid UTF-8 string, fixing
+      \PR{19212}, thanks to \I{Kevin Ushey}.
+
+      \item \code{isoreg(numeric(0))} no longer returns unallocated component
+      \code{yc}, fixing \PR{19224} thanks to \I{Kevin Ushey}.
+
+      \item \code{KalmanLike(1:5, list(1,2))} and similar no longer
+      segfault, fixing \PR{19217} thanks to \I{Kevin Ushey} and \I{Adam Berkeš}.
     }
   }
   \subsection{Bug Fixes (Windows)}{
@@ -546,11 +1017,6 @@
       \item \code{wilcox.test(x, exact=FALSE, correct = k)}'s p-value
       computation got a missing \code{dnorm(z)} factor, and so did the
       2-sample case, in addition to more fixes.
-
-      Further, if \code{wilcox.test(.., exact=TRUE)}'s p-value is close to
-      the 0 or 1 boundaries, the calculation no longer suffers severely
-      from cancellation, thanks to \I{Tasuku Kobayashi}'s reports and
-      \I{Ahmed Sattar Jabbar}'s suggestion in \PR{19144}.
 
       \item The data part of \code{getGenerics()} listed package names for
       generic functions defined in more than one package.  Now it
@@ -637,7 +1103,7 @@
 
       \item \code{read.dcf()} now recognizes lines starting with
       \samp{#} as comment lines.  By \I{Dirk Eddelbuettel}, \I{Laurent
-      Gatto} and \I{Hugo Gruson}.
+      Gatto} and \I{Hugo Gruson} (\PR{18903}).
 
       \item \code{tcltk::tclVersion()} now only optionally includes the
       \sQuote{patch level}, as Tcl full versions can be of the form
@@ -648,7 +1114,7 @@
       \command{tar} programs do).
 
       \item \code{extSoftVersion()[["zstd"]]} now reports the version of
-      the \command{zstd} compression library if available, thanks to
+      the \code{libzstd} compression library if available, thanks to
       \I{Trevor Davis}' patch proposal in \PR{18914}.
 
       \item New logical \code{option()} \code{quiet}, defaulting to
@@ -671,7 +1137,7 @@
       be auto-generated from \I{bibentries} in bibliographic databases
       in R or BibTeX formats.
       See
-      \code{\link{RShowDoc}("R-exts#Bibliographic-citations-and-references")}
+      \code{RShowDoc("R-exts#Bibliographic-citations-and-references")}
       for more information.
 
       \item Arguments to \code{loadNamespace()} which will be ignored
@@ -1372,7 +1838,7 @@
       longer outputs \code{"List of <...>"} in the default method, thanks
       to \I{Ian Farm}'s report and fix proposal in \PR{19001}.
 
-      \item \code{as.POSIXlt(ch)}, \code{as.Date(ch)} etc now also work
+      \item \code{as.POSIXlt(ch)}, \code{as.Date(ch)}, etc, now also work
       correctly when \code{ch} contains \code{"Inf"}, via
       \code{strptime(.)}, fixing \PR{19006}.
 
@@ -1424,7 +1890,7 @@
 
       \item When \code{file.choose()} is terminated with an \command{EOF},
       it now signals an error rather than returning garbage, thanks to
-      \I{Kevin Ushey}'s report and patch in \PR{19053},
+      \I{Kevin Ushey}'s report and patch in \PR{19053}.
     }
   }
 }

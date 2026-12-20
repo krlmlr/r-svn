@@ -127,13 +127,13 @@ attribute_hidden SEXP do_matrix(SEXP call, SEXP op, SEXP args, SEXP rho)
 	if (lendat > INT_MAX) error("data is too long");
 	nr = (int) lendat;
     } else if (miss_nr) {
-	if (lendat > (double) nc * INT_MAX) error("data is too long"); // incl lendat > nc == 0
+	if ((double)lendat > (double) nc * INT_MAX) error("data is too long"); // incl lendat > nc == 0
 	if (nc == 0) // as lendat <= nc, have lendat == 0
 	    nr = 0;
 	else
 	    nr = (int) ceil((double) lendat / (double) nc);
     } else if (miss_nc) {
-	if (lendat > (double) nr * INT_MAX) error("data is too long"); // incl lendat > nr == 0
+	if ((double)lendat > (double) nr * INT_MAX) error("data is too long"); // incl lendat > nr == 0
 	if (nr == 0) // then lendat == 0
 	    nc = 0;
 	else
@@ -1672,6 +1672,7 @@ attribute_hidden SEXP do_transpose(SEXP call, SEXP op, SEXP args, SEXP rho)
 	}
 	break;
     case VECSXP:
+    case EXPRSXP:
 	for (i = 0, j = 0; i < len; i++, j += nrow) {
 	    if (j > l_1) j -= l_1;
 	    SET_VECTOR_ELT(r, i, VECTOR_ELT(a,j));
@@ -1885,6 +1886,7 @@ attribute_hidden SEXP do_aperm(SEXP call, SEXP op, SEXP args, SEXP rho)
 	break;
 
     case VECSXP:
+    case EXPRSXP:
 	for (lj = 0, li = 0; li < len; li++) {
 	    SET_VECTOR_ELT(r, li, VECTOR_ELT(a, lj));
 	    CLICKJ;
@@ -1972,7 +1974,7 @@ attribute_hidden SEXP do_colsum(SEXP call, SEXP op, SEXP args, SEXP rho)
     default:
 	error(_("'x' must be numeric or complex"));
     }
-    if ((double)n * (double)p > XLENGTH(x))
+    if ((double)n * (double)p > (double)XLENGTH(x))
 	error(_("'x' is too short")); /* PR#16367 */
 
     SEXP ans = R_NilValue;
@@ -2040,15 +2042,15 @@ attribute_hidden SEXP do_colsum(SEXP call, SEXP op, SEXP args, SEXP rho)
 		    }
 		}
 		if (OP == 1) {
-		    sum   /= cnt; /* NaN for cnt = 0 */
-		    i_sum /= cnt;
+		    sum   /= (LDOUBLE)cnt; /* NaN for cnt = 0 */
+		    i_sum /= (LDOUBLE)cnt;
 		}
 		Rcomplex csum = { .r = sum, .i = i_sum };
 		COMPLEX(ans)[j] = csum;
 		continue; /* for(j ...) loop */
 	    }
 	    } // switch()
-	    if (OP == 1) sum /= cnt; /* mean() -- gives NaN for cnt = 0 */
+	    if (OP == 1) sum /= (LDOUBLE)cnt; /* mean() -- gives NaN for cnt = 0 */
 	    REAL(ans)[j] = (double) sum;
 	} // for (j ..)
     }
@@ -2145,9 +2147,9 @@ attribute_hidden SEXP do_colsum(SEXP call, SEXP op, SEXP args, SEXP rho)
 	if (OP == 3) { /* mean() */
 	    if (keepNA) {
 		if(type == CPLXSXP) {
-		    for (R_xlen_t i = 0; i < n; i++) { rans[i] /= p; ians[i] /= p; }
+		    for (R_xlen_t i = 0; i < n; i++) { rans[i] /= (LDOUBLE)p; ians[i] /= (LDOUBLE)p; }
 		} else {
-		    for (R_xlen_t i = 0; i < n; i++) rans[i] /= p;
+		    for (R_xlen_t i = 0; i < n; i++) rans[i] /= (LDOUBLE)p;
 		}
 	    } else {
 		if(type == CPLXSXP) {

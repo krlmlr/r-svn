@@ -48,14 +48,6 @@
 #define COMPACT_SEQ_EXPANDED(x) R_altrep_data2(x)
 #define SET_COMPACT_SEQ_EXPANDED(x, v) R_set_altrep_data2(x, v)
 
-/* needed for now for objects serialized with INTSXP state */
-#define COMPACT_INTSEQ_SERIALIZED_STATE_LENGTH(info) \
-    (TYPEOF(info) == INTSXP ? INTEGER0(info)[0] : (R_xlen_t) REAL0(info)[0])
-#define COMPACT_INTSEQ_SERIALIZED_STATE_FIRST(info) \
-    (TYPEOF(info) == INTSXP ? INTEGER0(info)[1] : (int) REAL0(info)[1])
-#define COMPACT_INTSEQ_SERIALIZED_STATE_INCR(info) \
-    (TYPEOF(info) == INTSXP ? INTEGER0(info)[2] : (int) REAL0(info)[2])
-
 /* info is stored as REALSXP to allow for long vector length */
 #define COMPACT_INTSEQ_INFO_LENGTH(info) ((R_xlen_t) REAL0(info)[0])
 #define COMPACT_INTSEQ_INFO_FIRST(info) ((int) REAL0(info)[1])
@@ -86,16 +78,24 @@ static SEXP new_compact_realseq(R_xlen_t, double, double);
 
 static SEXP compact_intseq_Unserialize(SEXP class, SEXP state)
 {
-    R_xlen_t n = COMPACT_INTSEQ_SERIALIZED_STATE_LENGTH(state);
-    int n1 = COMPACT_INTSEQ_SERIALIZED_STATE_FIRST(state);
-    int inc = COMPACT_INTSEQ_SERIALIZED_STATE_INCR(state);
+    if ((TYPEOF(state) != REALSXP && TYPEOF(state) != INTSXP) ||
+	XLENGTH(state) < 3)
+	error("invalid compact_intseq serialized state");
 
-    if (inc == 1)
-	return new_compact_intseq(n, n1,  1);
-    else if (inc == -1)
-	return new_compact_intseq(n, n1,  -1);
-    else
-	error("compact sequences with increment %d not supported yet", inc);
+    /* The values come from a possibly corrupt stream: check them before
+       converting to integer types.  INTSXP state is still accepted for
+       objects serialized by older R. */
+    double v[3];
+    for (int i = 0; i < 3; i++)
+	v[i] = TYPEOF(state) == REALSXP ? REAL0(state)[i] :
+	    INTEGER0(state)[i] == NA_INTEGER ? NA_REAL : INTEGER0(state)[i];
+    double n = v[0], n1 = v[1], inc = v[2], last = n1 + (n - 1) * inc;
+    if (! (n >= 0 && n <= R_XLEN_T_MAX && (inc == 1 || inc == -1) &&
+	   n1 > INT_MIN && n1 <= INT_MAX &&
+	   (n == 0 || (last > INT_MIN && last <= INT_MAX))))
+	error("invalid compact_intseq serialized state");
+
+    return new_compact_intseq((R_xlen_t) n, (int) n1, (int) inc);
 }
  
 static SEXP compact_intseq_Coerce(SEXP x, int type)
@@ -363,6 +363,9 @@ static SEXP compact_realseq_Serialized_state(SEXP x)
 
 static SEXP compact_realseq_Unserialize(SEXP class, SEXP state)
 {
+    if (TYPEOF(state) != REALSXP || XLENGTH(state) < 3)
+	error("invalid compact_realseq serialized state");
+
     double inc = COMPACT_REALSEQ_INFO_INCR(state);
     R_xlen_t len = COMPACT_REALSEQ_INFO_LENGTH(state);
     double n1 = COMPACT_REALSEQ_INFO_FIRST(state);
@@ -656,6 +659,11 @@ static SEXP deferred_string_Serialized_state(SEXP x)
 
 static SEXP deferred_string_Unserialize(SEXP class, SEXP state)
 {
+    if (TYPEOF(state) != LISTSXP ||
+	TYPEOF(DEFERRED_STRING_STATE_INFO(state)) != INTSXP ||
+	XLENGTH(DEFERRED_STRING_STATE_INFO(state)) < 1)
+	error("invalid deferred string serialized state");
+
     SEXP arg = DEFERRED_STRING_STATE_ARG(state);
     SEXP info = DEFERRED_STRING_STATE_INFO(state);
     return R_deferred_coerceToString(arg, info);
@@ -1107,6 +1115,15 @@ static SEXP mmap_file(SEXP, int, Rboolean, Rboolean, Rboolean, Rboolean);
 
 static SEXP mmap_Unserialize(SEXP class, SEXP state)
 {
+    if (TYPEOF(state) != LISTSXP ||
+	TYPEOF(CDR(state)) != LISTSXP ||
+	TYPEOF(CDDR(state)) != LISTSXP ||
+	TYPEOF(MMAP_STATE_FILE(state)) != STRSXP ||
+	XLENGTH(MMAP_STATE_FILE(state)) < 1 ||
+	TYPEOF(CADDR(state)) != INTSXP ||
+	XLENGTH(CADDR(state)) < 4)
+	error("invalid mmap serialized state");
+
     SEXP file = MMAP_STATE_FILE(state);
     int type = MMAP_STATE_TYPE(state);
     Rboolean ptrOK = (Rboolean) MMAP_STATE_PTROK(state);
@@ -1507,13 +1524,21 @@ static SEXP wrapper_Serialized_state(SEXP x)
 	! WRAPPER_NO_NA(x))
 	return NULL;
 
-    return CONS(WRAPPER_WRAPPED(x), WRAPPER_METADATA(x));
+    /* The state is only used while serializing.  CONS would increment
+       the reference count of the wrapped data, and that count is never
+       decremented, so the next WRAPPER_WRAPPED_RW on locked data would
+       signal an error. */
+    return CONS_NR(WRAPPER_WRAPPED(x), WRAPPER_METADATA(x));
 }
 
 static SEXP make_wrapper(SEXP, SEXP);
 
 static SEXP wrapper_Unserialize(SEXP class, SEXP state)
 {
+    if (TYPEOF(state) != LISTSXP || TYPEOF(CDR(state)) != INTSXP ||
+	XLENGTH(CDR(state)) < NMETA)
+	error("invalid wrapper serialized state");
+
     return make_wrapper(CAR(state), CDR(state));
 }
 

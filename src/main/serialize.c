@@ -110,8 +110,8 @@
    CHARSXPs are now handled in a way that preserves both embedded null
    characters and NA_STRING values.
 
-   The XDR save format now only uses the in-memory xdr facility for
-   converting integers and doubles to a portable format.
+   The XDR save format only uses the XDR encoding of integers and
+   doubles, which is done here rather than by an XDR library.
 
    The output format packs the type flag and other flags into a single
    integer.  This produces more compact output for code; it has little
@@ -236,6 +236,61 @@ static int Rsnprintf(char *buf, size_t size, const char *format, ...)
  * Basic Output Routines
  */
 
+/* XDR integers are big-endian two's complement and XDR doubles are
+   big-endian IEEE 754, so they can be encoded and decoded with plain
+   byte arithmetic and no XDR library is needed.  Working byte by byte
+   is endianness-neutral, and compilers reduce it to a byte swap. */
+
+static R_INLINE void EncodeXDRInteger(int i, unsigned char *p)
+{
+    unsigned int u;
+
+    memcpy(&u, &i, sizeof(int));
+    p[0] = (unsigned char) (u >> 24);
+    p[1] = (unsigned char) (u >> 16);
+    p[2] = (unsigned char) (u >> 8);
+    p[3] = (unsigned char) u;
+}
+
+static R_INLINE void EncodeXDRDouble(double d, unsigned char *p)
+{
+    uint64_t u;
+
+    memcpy(&u, &d, sizeof(double));
+    p[0] = (unsigned char) (u >> 56);
+    p[1] = (unsigned char) (u >> 48);
+    p[2] = (unsigned char) (u >> 40);
+    p[3] = (unsigned char) (u >> 32);
+    p[4] = (unsigned char) (u >> 24);
+    p[5] = (unsigned char) (u >> 16);
+    p[6] = (unsigned char) (u >> 8);
+    p[7] = (unsigned char) u;
+}
+
+static R_INLINE void
+EncodeXDRIntegerVec(const int *x, R_xlen_t n, unsigned char *p)
+{
+    for (R_xlen_t i = 0; i < n; i++)
+	EncodeXDRInteger(x[i], p + i * sizeof(int));
+}
+
+static R_INLINE void
+EncodeXDRDoubleVec(const double *x, R_xlen_t n, unsigned char *p)
+{
+    for (R_xlen_t i = 0; i < n; i++)
+	EncodeXDRDouble(x[i], p + i * sizeof(double));
+}
+
+/* a complex value is written as its real, then its imaginary part */
+static R_INLINE void
+EncodeXDRComplexVec(const Rcomplex *x, R_xlen_t n, unsigned char *p)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	EncodeXDRDouble(x[i].r, p + i * sizeof(Rcomplex));
+	EncodeXDRDouble(x[i].i, p + i * sizeof(Rcomplex) + sizeof(double));
+    }
+}
+
 static void OutInteger(R_outpstream_t stream, int i)
 {
     char buf[128];
@@ -252,7 +307,7 @@ static void OutInteger(R_outpstream_t stream, int i)
 	stream->OutBytes(stream, &i, sizeof(int));
 	break;
     case R_pstream_xdr_format:
-	R_XDREncodeInteger(i, buf);
+	EncodeXDRInteger(i, (unsigned char *) buf);
 	stream->OutBytes(stream, buf, R_XDR_INTEGER_SIZE);
 	break;
     default:
@@ -299,7 +354,7 @@ static void OutReal(R_outpstream_t stream, double d)
 	stream->OutBytes(stream, &d, sizeof(double));
 	break;
     case R_pstream_xdr_format:
-	R_XDREncodeDouble(d, buf);
+	EncodeXDRDouble(d, (unsigned char *) buf);
 	stream->OutBytes(stream, buf, R_XDR_DOUBLE_SIZE);
 	break;
     default:
@@ -375,6 +430,67 @@ static void OutString(R_outpstream_t stream, const char *s, int length)
  * Basic Input Routines
  */
 
+/* Counterparts of EncodeXDRInteger() and EncodeXDRDouble() above. */
+
+static R_INLINE int DecodeXDRInteger(const unsigned char *p)
+{
+    unsigned int u = ((unsigned int) p[0] << 24) |
+	((unsigned int) p[1] << 16) |
+	((unsigned int) p[2] << 8) |
+	(unsigned int) p[3];
+    int i;
+
+    memcpy(&i, &u, sizeof(int));
+    return i;
+}
+
+static R_INLINE double DecodeXDRDouble(const unsigned char *p)
+{
+    uint64_t u = ((uint64_t) p[0] << 56) |
+	((uint64_t) p[1] << 48) |
+	((uint64_t) p[2] << 40) |
+	((uint64_t) p[3] << 32) |
+	((uint64_t) p[4] << 24) |
+	((uint64_t) p[5] << 16) |
+	((uint64_t) p[6] << 8) |
+	(uint64_t) p[7];
+    double d;
+
+    memcpy(&d, &u, sizeof(double));
+    return d;
+}
+
+/* Vectors are decoded in place: the raw XDR bytes are read straight
+   into the destination and converted there. */
+
+static R_INLINE void DecodeXDRIntegerVec(int *x, R_xlen_t n)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	unsigned char b[sizeof(int)];
+	memcpy(b, x + i, sizeof(int));
+	x[i] = DecodeXDRInteger(b);
+    }
+}
+
+static R_INLINE void DecodeXDRDoubleVec(double *x, R_xlen_t n)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	unsigned char b[sizeof(double)];
+	memcpy(b, x + i, sizeof(double));
+	x[i] = DecodeXDRDouble(b);
+    }
+}
+
+static R_INLINE void DecodeXDRComplexVec(Rcomplex *x, R_xlen_t n)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	unsigned char b[sizeof(Rcomplex)];
+	memcpy(b, x + i, sizeof(Rcomplex));
+	x[i].r = DecodeXDRDouble(b);
+	x[i].i = DecodeXDRDouble(b + sizeof(double));
+    }
+}
+
 static void InWord(R_inpstream_t stream, char * buf, int size)
 {
     int c, i;
@@ -413,7 +529,7 @@ static int InInteger(R_inpstream_t stream)
 	return i;
     case R_pstream_xdr_format:
 	stream->InBytes(stream, buf, R_XDR_INTEGER_SIZE);
-	return R_XDRDecodeInteger(buf);
+	return DecodeXDRInteger((unsigned char *) buf);
     default:
 	return NA_INTEGER;
     }
@@ -456,7 +572,7 @@ static double InReal(R_inpstream_t stream)
 	return d;
     case R_pstream_xdr_format:
 	stream->InBytes(stream, buf, R_XDR_DOUBLE_SIZE);
-	return R_XDRDecodeDouble(buf);
+	return DecodeXDRDouble((unsigned char *) buf);
     default:
 	return NA_REAL;
     }
@@ -514,8 +630,15 @@ static void InString(R_inpstream_t stream, char *buf, int length)
 		;
 	    UngetChar(&iss, c);
 	    for (i = 0; i < length; i++) {
-		if ((c =  GetChar(&iss)) == '\\') {
-		    switch(c = GetChar(&iss)) {
+		/* fgetc() and text connections return EOF without an
+		   error: stop here rather than fill the rest of the
+		   string with EOF bytes */
+		if ((c = GetChar(&iss)) == EOF)
+		    error(_("read error"));
+		if (c == '\\') {
+		    if ((c = GetChar(&iss)) == EOF)
+			error(_("read error"));
+		    switch(c) {
 		    case 'n' : buf[i] = '\n'; break;
 		    case 't' : buf[i] = '\t'; break;
 		    case 'v' : buf[i] = '\v'; break;
@@ -900,9 +1023,6 @@ static void OutStringVec(R_outpstream_t stream, SEXP s, SEXP ref_table)
     }
 }
 
-#include <rpc/types.h>
-#include <rpc/xdr.h>
-
 #define CHUNK_SIZE 8096
 
 #define min2(a, b) ((a) < (b)) ? (a) : (b)
@@ -915,17 +1035,14 @@ OutIntegerVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(int)];
+	static unsigned char buf[CHUNK_SIZE * sizeof(int)];
 	R_xlen_t done, this;
-	XDR xdrs;
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(int)), XDR_ENCODE);
-	    for(int cnt = 0; cnt < this; cnt++)
-		if(!xdr_int(&xdrs, INTEGER(s) + done + cnt))
-		    error(_("XDR write failed"));
-	    xdr_destroy(&xdrs);
+	    /* OutBytes() can run other code, so the data pointer is
+	       not kept across chunks */
+	    EncodeXDRIntegerVec(INTEGER(s) + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(int) * this));
 	}
 	break;
@@ -957,17 +1074,13 @@ OutRealVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(double)];
+	static unsigned char buf[CHUNK_SIZE * sizeof(double)];
 	R_xlen_t done, this;
-	XDR xdrs;
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(double)), XDR_ENCODE);
-	    for(int cnt = 0; cnt < this; cnt++)
-		if(!xdr_double(&xdrs, REAL(s) + done + cnt))
-		    error(_("XDR write failed"));
-	    xdr_destroy(&xdrs);
+	    /* as for integers, the data pointer is not kept */
+	    EncodeXDRDoubleVec(REAL(s) + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(double) * this));
 	}
 	break;
@@ -998,21 +1111,14 @@ OutComplexVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(Rcomplex)];
+	static unsigned char buf[CHUNK_SIZE * sizeof(Rcomplex)];
+	const Rcomplex *x = COMPLEX(s);
 	R_xlen_t done, this;
-	XDR xdrs;
-	Rcomplex *c = COMPLEX(s);
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(Rcomplex)), XDR_ENCODE);
-	    for(int cnt = 0; cnt < this; cnt++) {
-		if(!xdr_double(&xdrs, &(c[done+cnt].r)) ||
-		   !xdr_double(&xdrs, &(c[done+cnt].i)))
-		    error(_("XDR write failed"));
-	    }
+	    EncodeXDRComplexVec(x + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(Rcomplex) * this));
-	    xdr_destroy(&xdrs);
 	}
 	break;
     }
@@ -1121,7 +1227,8 @@ static void WriteItem (SEXP s, SEXP ref_table, R_outpstream_t stream)
 	    UNPROTECT(1);
 	}
 	else {
-	    OutInteger(stream, ENVSXP);
+	    int flags = PackFlags(ENVSXP, LEVELS(s) & S4_OBJECT_MASK, 0, 0, 0);
+	    OutInteger(stream, flags);
 	    OutInteger(stream, R_EnvironmentIsLocked(s) ? 1 : 0);
 	    WriteItem(ENCLOS(s), ref_table, stream);
 	    WriteItem(FRAME(s), ref_table, stream);
@@ -1520,24 +1627,18 @@ static SEXP InStringVec(R_inpstream_t stream, SEXP ref_table)
     return s;
 }
 
-/* use static buffer to reuse storage */
 static R_INLINE void
 InIntegerVec(R_inpstream_t stream, SEXP obj, R_xlen_t length)
 {
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(int)];
+	int *x = INTEGER(obj);
 	R_xlen_t done, this;
-	XDR xdrs;
 	for (done = 0; done < length; done += this) {
 	    this = min2(CHUNK_SIZE, length - done);
-	    stream->InBytes(stream, buf, (int)(sizeof(int) * this));
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(int)), XDR_DECODE);
-	    for(int cnt = 0; cnt < this; cnt++)
-		if(!xdr_int(&xdrs, INTEGER(obj) + done + cnt))
-		    error(_("XDR read failed"));
-	    xdr_destroy(&xdrs);
+	    stream->InBytes(stream, x + done, (int)(sizeof(int) * this));
+	    DecodeXDRIntegerVec(x + done, this);
 	}
 	break;
     }
@@ -1563,17 +1664,12 @@ InRealVec(R_inpstream_t stream, SEXP obj, R_xlen_t length)
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(double)];
+	double *x = REAL(obj);
 	R_xlen_t done, this;
-	XDR xdrs;
 	for (done = 0; done < length; done += this) {
 	    this = min2(CHUNK_SIZE, length - done);
-	    stream->InBytes(stream, buf, (int)(sizeof(double) * this));
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(double)), XDR_DECODE);
-	    for(R_xlen_t cnt = 0; cnt < this; cnt++)
-		if(!xdr_double(&xdrs, REAL(obj) + done + cnt))
-		    error(_("XDR read failed"));
-	    xdr_destroy(&xdrs);
+	    stream->InBytes(stream, x + done, (int)(sizeof(double) * this));
+	    DecodeXDRDoubleVec(x + done, this);
 	}
 	break;
     }
@@ -1599,20 +1695,12 @@ InComplexVec(R_inpstream_t stream, SEXP obj, R_xlen_t length)
     switch (stream->type) {
     case R_pstream_xdr_format:
     {
-	static char buf[CHUNK_SIZE * sizeof(Rcomplex)];
+	Rcomplex *x = COMPLEX(obj);
 	R_xlen_t done, this;
-	XDR xdrs;
-	Rcomplex *output = COMPLEX(obj);
 	for (done = 0; done < length; done += this) {
 	    this = min2(CHUNK_SIZE, length - done);
-	    stream->InBytes(stream, buf, (int)(sizeof(Rcomplex) * this));
-	    xdrmem_create(&xdrs, buf, (int)(this * sizeof(Rcomplex)), XDR_DECODE);
-	    for(R_xlen_t cnt = 0; cnt < this; cnt++) {
-		if(!xdr_double(&xdrs, &(output[done+cnt].r)) ||
-		   !xdr_double(&xdrs, &(output[done+cnt].i)))
-		    error(_("XDR read failed"));
-	    }
-	    xdr_destroy(&xdrs);
+	    stream->InBytes(stream, x + done, (int)(sizeof(Rcomplex) * this));
+	    DecodeXDRComplexVec(x + done, this);
 	}
 	break;
     }
@@ -1684,17 +1772,18 @@ static char *native_fromcode(R_inpstream_t stream)
     return from;
 }
 
-static void invalid_utf8_warning(const char *buf, const char *from)
+static void invalid_utf8_warning(const char *buf, int length, const char *from)
 {
     const void *vmax = vmaxget();
     const char *native_buf;
 
     if (utf8Valid(buf)) {
-	native_buf = reEnc3(buf, "UTF-8", "", 1);
+	native_buf = reEnc4(buf, length, "UTF-8", "", 1);
 	warning(_("input string '%s' cannot be translated from '%s' to UTF-8, but is valid UTF-8"),
 		native_buf, from);
     } else {
-	native_buf = reEnc(reEnc3(buf, from, "UTF-8", 1), CE_UTF8, CE_NATIVE, 2);
+	native_buf = reEnc(reEnc4(buf, length, from, "UTF-8", 1),
+			   CE_UTF8, CE_NATIVE, 2);
 	warning(_("input string '%s' cannot be translated to UTF-8, is it valid in '%s'?"),
 		native_buf, from);
     }
@@ -1750,7 +1839,7 @@ ReadChar(R_inpstream_t stream, char *buf, int length, int levs)
 	if (known_to_be_utf8) {
 	    /* nat2nat_obj is converting to UTF-8, no need to use nat2utf8_obj */
 	    stream->nat2utf8_obj = (void *)-1;
-	    invalid_utf8_warning(buf, native_fromcode(stream));
+	    invalid_utf8_warning(buf, length, native_fromcode(stream));
 	}
     }
     /* try converting to UTF-8 */
@@ -1769,7 +1858,7 @@ ReadChar(R_inpstream_t stream, char *buf, int length, int levs)
 	SEXP ans = ConvertChar(stream->nat2utf8_obj, buf, length, CE_UTF8);
 	if (ans != R_NilValue)
 	    return ans;
-	invalid_utf8_warning(buf, native_fromcode(stream));
+	invalid_utf8_warning(buf, length, native_fromcode(stream));
     }
     /* no translation possible */
     return mkCharLenCE(buf, length, CE_NATIVE);
@@ -1812,7 +1901,39 @@ static SEXP R_FindNamespace1(SEXP info)
     return val;
 }
 
+/* An attribute list must be a pairlist with symbol tags: getAttrib()
+   and friends assume this, so a corrupt stream must not get past
+   here (PR#19354). */
+static SEXP ReadAttrib(SEXP ref_table, R_inpstream_t stream)
+{
+    SEXP a = ReadItem(ref_table, stream);
+    for (SEXP t = a; t != R_NilValue; t = CDR(t))
+	if (TYPEOF(t) != LISTSXP || TYPEOF(TAG(t)) != SYMSXP)
+	    error(_("invalid attribute list"));
+    return a;
+}
+
 static SEXP ReadItem_Recursive(int flags, SEXP ref_table, R_inpstream_t stream);
+
+/* As in dimgets(): a dim inconsistent with the length makes e.g.
+   print() read out of bounds. */
+static void CheckDim(SEXP s)
+{
+    for (SEXP a = ATTRIB(s); a != R_NilValue; a = CDR(a))
+	if (TAG(a) == R_DimSymbol) {
+	    SEXP dim = CAR(a);
+	    double total = 1;
+	    if (TYPEOF(dim) != INTSXP || LENGTH(dim) == 0)
+		error(_("invalid 'dim' attribute"));
+	    for (int i = 0; i < LENGTH(dim); i++) {
+		if (INTEGER(dim)[i] < 0) /* includes NA */
+		    error(_("invalid 'dim' attribute"));
+		total *= INTEGER(dim)[i];
+	    }
+	    if (total != (double) xlength(s))
+		error(_("invalid 'dim' attribute"));
+	}
+}
 
 static SEXP ReadItem_Iterative(int flags, SEXP ref_table, R_inpstream_t stream)
 {
@@ -1840,7 +1961,7 @@ static SEXP ReadItem_Iterative(int flags, SEXP ref_table, R_inpstream_t stream)
 	SET_OBJECT(s, objf);
 	R_ReadItemDepth++;
 	bool set_lastname = false;
-	SET_ATTRIB(s, hasattr ? ReadItem(ref_table, stream) : R_NilValue);
+	SET_ATTRIB(s, hasattr ? ReadAttrib(ref_table, stream) : R_NilValue);
 	SET_TAG(s, hastag ? ReadItem(ref_table, stream) : R_NilValue);
 	if (hastag && R_ReadItemDepth == R_InitReadItemDepth + 1 &&
 	    isSymbol(TAG(s))) {
@@ -1879,6 +2000,10 @@ static SEXP ReadItem_Iterative(int flags, SEXP ref_table, R_inpstream_t stream)
     R_ReadItemDepth++;
     PROTECT(s = ReadItem_Recursive(flags, ref_table, stream));
     R_ReadItemDepth--;
+    // Calls and ... lists must end in NULL (other Pairlists need not).
+    if (s != R_NilValue &&
+	(TYPEOF(slast) == LANGSXP || TYPEOF(slast) == DOTSXP))
+	error(_("invalid call or '...' list"));
     SETCDR(slast, s);
     UNPROTECT(2); /* s, sfirst */
     return sfirst;
@@ -1918,8 +2043,9 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    R_ReadItemDepth++;
 	    SEXP info = PROTECT(ReadItem(ref_table, stream));
 	    SEXP state = PROTECT(ReadItem(ref_table, stream));
-	    SEXP attr = PROTECT(ReadItem(ref_table, stream));
+	    SEXP attr = PROTECT(ReadAttrib(ref_table, stream));
 	    s = ALTREP_UNSERIALIZE_EX(info, state, attr, objf, levs);
+	    if (attr != R_NilValue) CheckDim(s);
 	    UNPROTECT(3); /* info, state, attr */
 	    R_ReadItemDepth--;
 	    return s;
@@ -1958,13 +2084,15 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    SET_ENCLOS(s, ReadItem(ref_table, stream));
 	    SET_FRAME(s, ReadItem(ref_table, stream));
 	    SET_HASHTAB(s, ReadItem(ref_table, stream));
-	    SET_ATTRIB(s, ReadItem(ref_table, stream));
+	    SET_ATTRIB(s, ReadAttrib(ref_table, stream));
 	    R_ReadItemDepth--;
 	    if (ATTRIB(s) != R_NilValue &&
 		getAttrib(s, R_ClassSymbol) != R_NilValue)
 		/* We don't write out the object bit for environments,
 		   so reconstruct it here if needed. */
 		SET_OBJECT(s, 1);
+	    if (levs & S4_OBJECT_MASK)
+		SET_S4_OBJECT(s);
 	    R_RestoreHashCount(s);
 	    if (locked) R_LockEnvironment(s, FALSE);
 	    /* Convert a NULL enclosure to baseenv() */
@@ -2002,7 +2130,10 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    {
 		/* These are all short strings */
 		length = InInteger(stream);
-		if (length < 0)
+		/* Primitive names come from R_FunTab.  An implausible
+		   length from the stream must not become a large
+		   stack allocation. */
+		if (length < 0 || length > 255)
 		    error(_("invalid length"));
 		R_CheckStack2(length+1);
 		char cbuf[length+1];
@@ -2121,8 +2252,9 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	}
 	else {
 	    R_ReadItemDepth++;
-	    SET_ATTRIB(s, hasattr ? ReadItem(ref_table, stream) : R_NilValue);
+	    SET_ATTRIB(s, hasattr ? ReadAttrib(ref_table, stream) : R_NilValue);
 	    R_ReadItemDepth--;
+	    if (hasattr && isVector(s)) CheckDim(s);
 	}
 	UNPROTECT(1); /* s */
 	if (TYPEOF(s) == BCODESXP && !R_BCVersionOK(s))
@@ -2167,7 +2299,7 @@ static SEXP ReadBCLang(int type, SEXP ref_table, SEXP reps,
 		SET_VECTOR_ELT(reps, pos, ans);
 	    R_ReadItemDepth++;
 	    if (hasattr)
-		SET_ATTRIB(ans, ReadItem(ref_table, stream));
+		SET_ATTRIB(ans, ReadAttrib(ref_table, stream));
 	    SET_TAG(ans, ReadItem(ref_table, stream));
 	    R_ReadItemDepth--;
 	    SETCAR(ans, ReadBCLang(InInteger(stream), ref_table, reps,
@@ -2288,6 +2420,8 @@ SEXP R_Unserialize(R_inpstream_t stream)
 	    error(_("invalid length of encoding name"));
 	InString(stream, stream->native_encoding, nelen);
 	stream->native_encoding[nelen] = '\0';
+	if (memchr(stream->native_encoding, '\0', nelen))
+	    error(_("embedded nul in encoding name"));
 	break;
     }
     default:
@@ -2379,6 +2513,8 @@ attribute_hidden SEXP R_SerializeInfo(R_inpstream_t stream)
 	char nbuf[nelen + 1];
 	InString(stream, nbuf, nelen);
 	nbuf[nelen] = '\0';
+	if (memchr(nbuf, '\0', nelen))
+	    error(_("embedded nul in encoding name"));
 	SET_VECTOR_ELT(ans, 4, mkString(nbuf));
     }
     setAttrib(ans, R_NamesSymbol, names);
@@ -2681,7 +2817,7 @@ do_serializeToConn(SEXP call, SEXP op, SEXP args, SEXP env)
 	cntxt.cenddata = con;
     }
     if (!ascii && con->text)
-	error(_("binary-mode connection required for ascii=false"));
+	error(_("binary-mode connection required for ascii=FALSE"));
     if(!con->canwrite)
 	error(_("connection not open for writing"));
 
@@ -3111,23 +3247,23 @@ static SEXP appendRawToFile(SEXP file, SEXP bytes)
 # include <sys/stat.h>
 #endif
 
-struct fileid {
+struct R_fileid {
     double size, mtime, ino, dev;
 };
 
-#define NC 100
+#define NC 256
 static int used = 0;
 static char *names[NC];
 static char *ptr[NC];
 static size_t lens[NC];		/* length of the cached copy */
-static struct fileid ids[NC];	/* identity of the file when cached */
+static struct R_fileid ids[NC];	/* identity of the file when cached */
 
 /* Capture the identity of a database file, used to detect that a
    cached copy has become stale because the file was replaced, e.g. by
    re-installing the package (possibly from another process).  Returns
    false if the file cannot be stat-ed, in which case its contents
    should not be cached. */
-static bool getFileID(const char *cfile, struct fileid *id)
+static bool getFileID(const char *cfile, struct R_fileid *id)
 {
 #ifdef Win32
     struct _stati64 sb;
@@ -3212,7 +3348,7 @@ static SEXP readRawFromFile(SEXP file, SEXP key)
 	   so, drop the cached copy: the offsets in 'key' come from the
 	   current index file and need not be valid in a stale copy of
 	   the database. */
-	struct fileid id;
+	struct R_fileid id;
 	if (! getFileID(cfile, &id) ||
 	    id.size != ids[icache].size || id.mtime != ids[icache].mtime ||
 	    id.ino != ids[icache].ino || id.dev != ids[icache].dev) {
@@ -3243,7 +3379,7 @@ static SEXP readRawFromFile(SEXP file, SEXP key)
 	/* Capture the file's identity before reading it: if the file
 	   is replaced while it is being read, the next fetch will see
 	   a mismatch and drop the cached copy. */
-	struct fileid id;
+	struct R_fileid id;
 	bool cacheable = getFileID(cfile, &id);
 	if ((fp = R_fopen(cfile, "rb")) == NULL)
 	    error(_("cannot open file '%s': %s"), cfile, strerror(errno));

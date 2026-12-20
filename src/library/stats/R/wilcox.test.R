@@ -324,12 +324,11 @@ function(x, n, z, alternative, conf.level, digits.rank, digits.zap)
                 x <- signif(x, digits.rank)
             if(is.finite(digits.zap))
                 x <- .zapsmall.r(x, digits.zap)
-            z <- rank(abs(x))
-            v <- sum(z[x > 0])
+            v <- sum(rank(abs(x))[x > 0])
             if(lower)
                 .psignrank(v, n, z)
             else
-                .psignrank(v, n, z, lower.tail = FALSE)
+                .psignrank(v - 1/4, n, z, lower.tail = FALSE)
         }
         ## Identical to what we use for .wilcox_test_two_cint_exact():
         ## could put into general purpose functions which compute the
@@ -718,8 +717,8 @@ function(x, y, n.x, n.y, z, alternative, conf.level)
     } else {
         n.d <- length(diffs)
         ptail <- function(mu, lower = TRUE) {
-            z <- rank(c(x - mu, y))
-            w <- sum(z[seq_len(n.x)]) - n.x * (n.x + 1) / 2
+            nz <- rank(c(x - mu, y))
+            w <- sum(nz[seq_len(n.x)]) - n.x * (n.x + 1) / 2
             if(lower)
                 .pwilcox(w, n.x, n.y, z)
             else
