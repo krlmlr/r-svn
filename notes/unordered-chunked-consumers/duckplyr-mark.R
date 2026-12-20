@@ -2,8 +2,9 @@
 # Uses prudence = "stingy", so any materialisation raises an error.
 # Run with: Rscript duckplyr-mark.R
 suppressMessages(library(duckplyr))
+Sys.setenv(DUCKPLYR_FALLBACK_INFO = "FALSE")
 
-d <- duckdb_tibble(x = 1:10, g = rep(c("a", "b"), 5), .prudence = "stingy")
+d <- suppressMessages(duckdb_tibble(x = 1:10, g = rep(c("a", "b"), 5), .prudence = "stingy"))
 q <- d |> filter(x > 2) |> mutate(y = x * 2)
 
 q2 <- q
@@ -19,4 +20,4 @@ cat("attribute kept after a later verb:", !is.null(attr(q4, "row_order")), "\n")
 print(tryCatch(sum(q$x), error = function(e) paste("caught:", conditionMessage(e))))
 
 # A holistic summary is computed by DuckDB without materialising in R.
-print(d |> summarise(m = median(x), .by = g) |> collect())
+print(d |> summarise(m = median(x), .by = g) |> arrange(g) |> collect())

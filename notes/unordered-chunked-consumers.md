@@ -30,7 +30,8 @@ Items that could not be confirmed at all are marked **unverified**.
 The scripts behind the experiments cited below are in [`unordered-chunked-consumers/`](unordered-chunked-consumers/),
 each runnable with `Rscript` and last run with R 4.5.3, duckplyr 1.2.2 and lintr 3.4.0:
 `reducer.R` (the reducer prototype and level pre-pass), `duckplyr-mark.R` (marking a lazy frame),
-`unordered-class.R` (the tripwire class) and `permutation-check.R` (the metamorphic check and the linter).
+`unordered-class.R` (the tripwire class), `permutation-check.R` (the metamorphic check and the linter)
+and `interception.R` (codetools, `trace()` and attributes on closures).
 
 ## 1. The question, made precise
 
@@ -259,7 +260,7 @@ R has neither move as a general protocol, only in individual packages.
 
 ### Producers and their order switches
 
-- **duckplyr** (1.2.1).
+- **duckplyr** (help pages read in 1.2.1, experiments run with 1.2.2).
   Results are lazy; "accessing column data or retrieving the number of rows will trigger a computation" (prudence vignette).
   Prudence (`"lavish"`, `"thrifty"`, `"stingy"`) controls *whether* touching materialises.
   Order: "DuckDB does not guarantee order stability for the output.
@@ -302,7 +303,7 @@ R has neither move as a general protocol, only in individual packages.
 - **chunked** (`read_chunkwise()`): dplyr verbs per chunk;
   "`summarize` and `group_by` are implemented but generate a warning:
   they operate on each chunk and **not** on the whole data set" (README).
-- **disk.frame** (archived on 2026-01-30) had two-stage group-by:
+- **disk.frame** (archived on 2026-01-30, per its CRAN page) had two-stage group-by:
   `median_df.chunk_agg.disk.frame()` and `median_df.collected_agg.disk.frame()` per summary,
   and its README states the holistic limit: "function that depend on the order a column can only be obtained using estimated methods",
   marking median, quantile and IQR as estimates.
@@ -406,8 +407,8 @@ the order decision would move from "when the verb builds the plan" to "when the 
 Functions carry machine-readable properties that producers, wrappers, linters and tests can read.
 There are three places to put them, in increasing order of robustness.
 
-- **An attribute on the closure** — trivially possible (`attr(f, "row_order") <- "invariant"` works and survives),
-  but lost by wrappers, `Recall`, byte-compilation of a new closure and `trace()`.
+- **An attribute on the closure** — trivially possible (`attr(f, "row_order") <- "invariant"` works),
+  but a wrapper such as `function(...) g(...)` does not carry it (`interception.R`).
 - **A roxygen tag** such as `@rowOrder invariant` and `@chunk A`, parsed by a `roxy_tag_parse()` method
   and rendered by `roxy_tag_rd()` ("Extending roxygen2" vignette), and also written to a package-level table
   (for example `inst/row-order.dcf`) at document time.
@@ -445,14 +446,18 @@ unordered <- function(df) structure(df, class = c("unordered_df", class(df)))
   NextMethod()
 }
 head.unordered_df <- function(x, ...) stop("head() on an unordered frame")
-Math.unordered_df <- function(x, ...)
-  if (.Generic %in% c("cumsum", "cumprod", "cummax", "cummin")) stop(.Generic, "() on an unordered frame") else NextMethod()
+tail.unordered_df <- function(x, ...) stop("tail() on an unordered frame")
+Math.unordered_df <- function(x, ...) {
+  if (.Generic %in% c("cumsum", "cumprod", "cummax", "cummin")) stop(.Generic, "() on an unordered frame")
+  NextMethod()
+}
 ```
 
-An experiment with exactly this class (R 4.5.3) shows what such a type can and cannot do.
+An experiment with this class (`unordered-class.R`, R 4.5.3) shows what such a type can and cannot do.
 
 - **It works with the order-free consumers:**
-  `lm()` (also with `na.omit`, `na.exclude`, a logical `subset`), `glm()`, `predict(newdata =)`, `t.test()`, `table()`, `xtabs()`,
+  `lm()` (also with `na.omit`, `na.exclude`, a logical or an integer `subset`),
+  `glm()`, `predict(newdata =)`, `t.test()`, `table()`, `xtabs()`,
   `quantile()`, `aggregate()`, `tapply()`, `merge()`, `unique()`, `rbind()`, `transform()`, `reshape()`, `plot()`.
 - **It catches** `head(u)`, `u[1:3, ]` and `cumsum(u["y"])`.
 - **It blocks legitimate code** (false positives): `u[order(u$x), ]`, `sort_by(u, ~x)`, `split(u, u$g)` and `by(u, u$g, f)`,
@@ -596,7 +601,8 @@ expect_row_order_invariant <- function(f, df, reps = 5, compare = all.equal) {
 
 An experiment over 5 permutations of a 60-row frame:
 `coef(lm())`, `table()`, `quantile()`, `aggregate(y ~ g, FUN = mean)` and `levels(factor())` agreed 5/5;
-`aggregate(y ~ g, FUN = function(v) v[1])` 0/5, `kmeans()` centres with a fixed seed 0/5 (5/5 after sorting the centres),
+`aggregate(y ~ g, FUN = function(v) v[1])` 0/5, `kmeans()` centres with a fixed seed 0/5, and still only 3/5 after sorting the centres,
+because the default Hartigan–Wong algorithm depends on row order beyond the labels;
 `head()` 0/5, `unique()` 1/5.
 `lm()` coefficients agreed with `all.equal()` but not with `tolerance = 0`, so the comparison must allow rounding.
 And `tail(cumsum(y), 1)` passed: an order-dependent intermediate with an order-free final summary is invisible to this test, correctly so.
@@ -608,7 +614,8 @@ And `tail(cumsum(y), 1)` passed: an order-dependent intermediate with an order-f
   (check `merge(a, b) == merge(b, a)` and both bracketings).
 - **Tools:** hedgehog's `gen.sample()` shrinks a permutation "towards the original list order";
   quickcheck has `any_data_frame()`; testthat has `expect_setequal()` and `expect_mapequal()` but no permutation helper.
-  No CRAN package for metamorphic testing exists (the only "metamorphic" hit on CRAN is about rocks).
+  No CRAN package for metamorphic testing was found:
+  in October 2026 the only "metamorphic" hit in `tools::CRAN_package_db()` was about rocks.
 - **Guarantee:** empirical, for the data and seeds tried; catches every dependence that the test data exercise.
 - **Cost:** low per function; this is the cheapest way to make annotations trustworthy.
 
@@ -724,7 +731,9 @@ the registry should record this distinction.
 `nlme::varIdent()`'s reference stratum give the same *set* of results in a different arrangement.
 
 - For goal (a) the consumer can **canonicalise**: sort group keys (`keyby =`, `group_by()`), sort factor levels, relabel clusters
-  by a canonical rule (as sorting `kmeans()` centres made the experiment agree 5/5).
+  by a canonical rule.
+  Relabelling is not always enough: sorting `kmeans()` centres made only 3 of 5 permutations agree,
+  since the default algorithm's result itself depends on order.
 - Where the presentation affects *values* — the reference level of a contrast, `varIdent()`'s reference stratum,
   `rbind()`'s level order feeding a model matrix — the canonical order must be fixed before fitting,
   which is again global information (5.1).
