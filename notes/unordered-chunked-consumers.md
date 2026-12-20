@@ -733,7 +733,7 @@ the registry should record this distinction.
 - For goal (a) the consumer can **canonicalise**: sort group keys (`keyby =`, `group_by()`), sort factor levels, relabel clusters
   by a canonical rule.
   Relabelling is not always enough: sorting `kmeans()` centres made only 3 of 5 permutations agree,
-  since the seeded random start picks rows by position.
+  since the seeded random start picks rows by position, and the default Hartigan–Wong updates depend on order as well.
 - Where the presentation affects *values* — the reference level of a contrast, `varIdent()`'s reference stratum,
   `rbind()`'s level order feeding a model matrix — the canonical order must be fixed before fitting,
   which is again global information (5.1).
