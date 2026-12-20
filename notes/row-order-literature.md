@@ -1,13 +1,13 @@
 # Ignoring row order: literature, projects, and R packages
 
 This note surveys the prior art for computations whose result depends only on the multiset of rows.
-Such computations are invariant to row permutation, so data can be shuffled, partitioned, streamed in chunks,
-processed in parallel, or pushed down to a database without changing the answer.
-It builds on an earlier catalogue of about 1,200 data-frame-consuming functions in base R, the recommended packages,
-and CRAN packages of dependency depth 1–3.
-That catalogue classified each function by order class
-(invariant, row-local, first-appearance presentation, invariant in distribution, order-dependent)
-and by chunk class (stateless map, mergeable fixed-size state, keyed state, several passes, holistic).
+Such computations are invariant to row permutation.
+Data can then be shuffled, partitioned, streamed in chunks, processed in parallel, or pushed down to a database without changing the answer.
+It uses two classifications of functions that consume data frames.
+The order class says whether a result is invariant to row permutation, row-local (output rows permute with input),
+presented in order of first appearance, invariant only in distribution (random draws indexed by row position), or order-dependent.
+The chunk class says whether a computation is a stateless map, needs one pass with fixed-size mergeable state,
+needs one pass with keyed state, needs several such passes, or is holistic.
 
 **How citations were checked.**
 Each item was checked by web search against an index or publisher record
@@ -149,7 +149,7 @@ because an order-dependent R expression can silently change meaning in translati
   - Classifies aggregates as *distributive* (`COUNT`, `SUM`, `MIN`, `MAX`: partials over disjoint partitions combine directly),
     *algebraic* (`AVG`, standard deviation: a fixed-size tuple of distributive values),
     and *holistic* (median, mode, rank: no constant-size partial state).
-    This taxonomy is exactly the earlier catalogue's split between mergeable fixed-size state and holistic computation.
+    This taxonomy is exactly the chunk classes' split between mergeable fixed-size state and holistic computation.
 
 ### Mergeable summaries and monoids
 
@@ -217,7 +217,7 @@ because an order-dependent R expression can silently change meaning in translati
   - Relative-error quantiles, accurate in the tails and mergeable.
 - Karnin, Z., Lang, K. & Liberty, E. (2016). "Optimal Quantile Approximation in Streams." arXiv:1603.05346. <https://arxiv.org/abs/1603.05346>
   - The KLL sketch: optimal space through randomised compactors, mergeable.
-    Publication at FOCS 2016 is **unverified** here.
+    Published at FOCS 2016.
 - Flajolet, P., Fusy, É., Gandouet, O. & Meunier, F. (2007).
   "HyperLogLog: the analysis of a near-optimal cardinality estimation algorithm." *AofA 2007*, DMTCS Proceedings AH, 127–146.
   <https://doi.org/10.46298/dmtcs.3545>
@@ -235,7 +235,7 @@ because an order-dependent R expression can silently change meaning in translati
 - Shapiro, M., Preguiça, N., Baquero, C. & Zawirski, M. (2011). "Conflict-Free Replicated Data Types." *SSS 2011*, LNCS 6976, 386–400. <https://hal.inria.fr/inria-00609399>
   - State-based CRDTs merge by a semilattice join (commutative, associative, idempotent), so replicas converge whatever the delivery order.
 - Ameloot, T. J., Neven, F. & Van den Bussche, J. (2013). "Relational Transducers for Declarative Networking." *JACM* 60(2), article 15. <https://arxiv.org/abs/1012.2858>
-  - Proves the CALM conjecture: exactly the monotone queries have coordination-free distributed implementations.
+  - Proves a formalisation of the CALM conjecture: exactly the monotone queries have coordination-free distributed implementations.
 - Hellerstein, J. M. & Alvaro, P. (2020). "Keeping CALM: When Distributed Consistency Is Easy." *Communications of the ACM* 63(9), 72–81.
   <https://cacm.acm.org/magazines/2020/9/246941-keeping-calm/fulltext>
   - Monotone programs give the same result whatever order messages arrive in; aggregation thresholds and negation need coordination.
@@ -267,8 +267,8 @@ except for exactly invariant summaries such as integer counts, max, HyperLogLog,
 - Hewitt, E. & Savage, L. J. (1955). "Symmetric Measures on Cartesian Products." *Transactions of the AMS* 80, 470–501. <https://doi.org/10.1090/S0002-9947-1955-0076206-8>
   - Extends de Finetti's theorem to general spaces and proves the 0–1 law for permutation-invariant events.
 - Aldous, D. J. (1985).
-  "Exchangeability and Related Topics." In *École d'Été de Probabilités de Saint-Flour XIII —
-  1983*, Lecture Notes in Mathematics 1117, Springer.
+  "Exchangeability and Related Topics."
+  In *École d'Été de Probabilités de Saint-Flour XIII — 1983*, Lecture Notes in Mathematics 1117, Springer.
   <https://doi.org/10.1007/BFb0099421>
   - The standard survey of exchangeable sequences, arrays, and partitions, and thus of which symmetries justify treating data as a bag.
 
@@ -291,7 +291,7 @@ except for exactly invariant summaries such as integer counts, max, HyperLogLog,
   When a fixed-dimensional sufficient statistic exists (X'X and X'y for the linear model;
   counts for a contingency table), the computation also becomes mergeable.
   This is the bridge from section 2's monoids to statistical models: `lavaan` with a sample covariance, `factanal(covmat=)`,
-  and `stats::free1way()` on a table are all fits from a sufficient statistic.
+  and `stats::free1way()` (R-devel) on a table are all fits from a sufficient statistic.
 
 ### Divide-and-conquer and online updating
 
@@ -341,7 +341,7 @@ except for exactly invariant summaries such as integer counts, max, HyperLogLog,
     "The chunks need not be the same size or in the same order when the data are reread, but the same data must be provided in total."
   - `?biglm` warns that the formula "must not contain any data-dependent terms, as these will not be consistent when updated."
     The warning is documented but not enforced,
-    which is how the earlier session found silent errors with differing factor levels and `poly()`.
+    Chunks that differ in factor levels, or a formula using `poly()`, therefore give silently wrong fits.
 
 ### Stochastic gradient methods: order matters, shuffling is the remedy
 
@@ -375,7 +375,9 @@ Sufficiency guarantees that `lm()` and `glm()` estimates are invariant to row or
 and `lavaan`, `dagitty`, `princomp(covmat=)`, and `factanal(covmat=)` accept the statistic directly.
 The literature also shows where R's chunked fitters fall short of their theory:
 the merge is valid only if the model frame is chunk-invariant (same factor levels, same spline knots, same `poly()` basis),
-which needs a pre-pass that none of them provides as an API.
+which needs a pre-pass.
+`fastglm_source(formula =, prototype =)` freezes such a schema from a user-supplied prototype data frame,
+but no fitter collects it from the data itself.
 Divide-and-conquer methods assume exchangeable partitions, so splitting sorted data by position violates them; randomise before splitting.
 Some functions iterate in row order: Hartigan–Wong `kmeans()`, `gee` contiguous clusters, and nlme `corAR1()` without a time covariate.
 They are the statistical analogue of unshuffled SGD.
@@ -402,7 +404,7 @@ They are the statistical analogue of unshuffled SGD.
     so an order-free summary is not automatically a small one — the ML counterpart of holistic aggregates.
 - Bloem-Reddy, B. & Teh, Y. W. (2020). "Probabilistic Symmetries and Invariant Neural Networks." *JMLR* 21(90), 1–61. <https://jmlr.org/papers/v21/19-322.html>
   - Connects invariant and equivariant networks to de Finetti-type representations, tying this thread to section 3.
-    Row-local functions in the earlier catalogue are the *equivariant* case in this vocabulary.
+    Row-local functions are the *equivariant* case in this vocabulary.
 
 ### Data-loader shuffling
 
@@ -536,8 +538,8 @@ Out-of-memory and database back ends (dbplyr, arrow, DuckDB, Spark)
 declare order undefined and require `arrange()` or an explicit row-number column.
 Several packages state the cost of guaranteeing order as a trade-off, most explicitly duckplyr,
 which is the strongest argument for knowing which functions do not need it.
-`biglm` is the only package found that makes chunk order irrelevant by contract,
-and its own documentation states the data-dependent-terms limitation that the earlier session observed in practice.
+`biglm` states most explicitly that chunk order is irrelevant by contract,
+and its own documentation states the data-dependent-terms limitation that breaks this contract in practice.
 
 ## 6. Reproducibility and testing
 
@@ -603,7 +605,8 @@ No R package or CRAN check that systematically tests functions for row-order dep
   with implementations for moments, X'X, counts, HyperLogLog, and quantile sketches)
   would let `iotools::chunk.apply()`, `parallel`, duckplyr fallbacks, and arrow scans aggregate any registered statistic in any order.
 - **A model-frame pre-pass API for chunked fitting.**
-  `biglm`'s documentation forbids data-dependent terms but does not enforce it, and `speedglm` and `fastglm` share the problem.
+  `biglm`'s documentation forbids data-dependent terms but does not enforce it, and `speedglm` shares the problem.
+  `fastglm_source()` accepts a `prototype` that fixes factor levels and transformations, but the user has to build it.
   What is missing is a first pass that collects factor levels, `poly()` coefficients, spline knots,
   and `scale()` centres from all chunks (itself a mergeable reduction),
   freezes them into the `terms` object (as `predvars` already does for prediction), and then makes the second pass chunk-invariant.
@@ -623,7 +626,7 @@ No R package or CRAN check that systematically tests functions for row-order dep
   A testthat helper such as `expect_row_order_invariant(f, data, class = ...)`,
   built on hedgehog permutations and the relations of section 6,
   plus an optional `R CMD check` mode in the spirit of SQLite's `reverse_unordered_selects`,
-  would surface the order dependences catalogued earlier.
+  would surface the hidden order dependences listed above.
 - **Reproducible floating-point reductions.**
   Chunked or parallel sums in R differ in low-order bits from serial ones.
   An opt-in reproducible summation (Demmel–Nguyen style) for `sum()`, `colSums()`,
