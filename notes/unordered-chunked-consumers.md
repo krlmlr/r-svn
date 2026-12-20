@@ -601,8 +601,8 @@ expect_row_order_invariant <- function(f, df, reps = 5, compare = all.equal) {
 
 An experiment over 5 permutations of a 60-row frame:
 `coef(lm())`, `table()`, `quantile()`, `aggregate(y ~ g, FUN = mean)` and `levels(factor())` agreed 5/5;
-`aggregate(y ~ g, FUN = function(v) v[1])` 0/5, `kmeans()` centres with a fixed seed 0/5, and still only 3/5 after sorting the centres,
-because the default Hartigan–Wong algorithm depends on row order beyond the labels;
+`aggregate(y ~ g, FUN = function(v) v[1])` 0/5, `kmeans()` centres with a fixed seed 0/5, and still only 3/5 after sorting the centres;
+the seeded random start picks rows by position, which hold different points after a permutation;
 `head()` 0/5, `unique()` 1/5.
 `lm()` coefficients agreed with `all.equal()` but not with `tolerance = 0`, so the comparison must allow rounding.
 And `tail(cumsum(y), 1)` passed: an order-dependent intermediate with an order-free final summary is invisible to this test, correctly so.
@@ -733,7 +733,7 @@ the registry should record this distinction.
 - For goal (a) the consumer can **canonicalise**: sort group keys (`keyby =`, `group_by()`), sort factor levels, relabel clusters
   by a canonical rule.
   Relabelling is not always enough: sorting `kmeans()` centres made only 3 of 5 permutations agree,
-  since the default algorithm's result itself depends on order.
+  since the seeded random start picks rows by position.
 - Where the presentation affects *values* — the reference level of a contrast, `varIdent()`'s reference stratum,
   `rbind()`'s level order feeding a model matrix — the canonical order must be fixed before fitting,
   which is again global information (5.1).
