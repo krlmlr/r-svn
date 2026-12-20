@@ -26,6 +26,12 @@ and the rendered URL is given as the conventional location; such URLs are marked
 R package claims were checked against the installed help pages of the current CRAN versions (October 2026) or by running code.
 Items that could not be confirmed at all are marked **unverified**.
 
+**Experiments.**
+The scripts behind the experiments cited below are in [`unordered-chunked-consumers/`](unordered-chunked-consumers/),
+each runnable with `Rscript` and last run with R 4.5.3, duckplyr 1.2.2 and lintr 3.4.0:
+`reducer.R` (the reducer prototype and level pre-pass), `duckplyr-mark.R` (marking a lazy frame),
+`unordered-class.R` (the tripwire class) and `permutation-check.R` (the metamorphic check and the linter).
+
 ## 1. The question, made precise
 
 ### Two goals
