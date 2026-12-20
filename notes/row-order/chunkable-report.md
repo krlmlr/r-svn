@@ -263,7 +263,7 @@ These traps are not hypothetical; existing chunked fitters fall into them.
 Re-checked here: fitting `y ~ poly(x, 2)` in two chunks gives a coefficient of 5.52 instead of 7.81,
 and chunks with level sets {a, b} and {a, c} silently code "c" as "b".
 `speedglm::updateWithMoreData()` adds X'X positionally after merging level sets without sorting;
-when a later chunk lacks a middle level and drops it, `fb` comes out as 0.315 instead of 0.995 (re-checked).
+when a later chunk lacks a middle level and drops it, the level-b effect comes out as 0.315, labelled `fa`, instead of 0.995 (re-checked).
 `shglm()` in the same package aligns by column name and is correct.
 
 ## Bugs found along the way

@@ -681,7 +681,7 @@ On sorted input the orders coincide and the bug is invisible; on unsorted input 
 - `ff::csum`, `ff::cmean` (`na.rm = TRUE`) — Add `l[[1]]` instead of `l[[i]]`, so the first chunk is counted repeatedly: `csum(c(1,NA), c(2,3), na.rm = TRUE)` gives `2 NA` (verified; `CFUN.R:238, 254, 288, 311`).
 - `sampling::strata` — `size` is matched to strata in first-appearance order of `unique(data[, stratanames])`, so reversing rows swaps sizes (a = 2, b = 8 becomes 8, 2) (verified; `strata.r:50`).
 - `bain::t_test.formula` — `n` and `v` follow `unique()` first-appearance order while estimates follow `levels(g)`: BF.c 3.87 vs 7.49 after permutation (verified; `R/t_test_wrapper.R:145-148, 154-156`).
-- `speedglm::updateWithMoreData`, `speedglm::update.speedlm(add = TRUE)` — Merged level set is unsorted, yet chunk X'X and X'y are added positionally; a chunk lacking a middle level permutes dummies (`fb` 0.315 vs 0.995) (verified; `speedlm.R:312, 343-379`).
+- `speedglm::updateWithMoreData`, `speedglm::update.speedlm(add = TRUE)` — Merged level set is unsorted, yet chunk X'X and X'y are added positionally; a chunk lacking a middle level permutes dummies (level-b effect 0.315, labelled `fa`, vs 0.995) (verified; `speedlm.R:312, 343-379`).
 - `survey::svydesign(pps = "brewer")` — `scale[!duplicated(cluster)]` (first appearance) multiplies `rowsum(x, cluster)` (sorted), so the variance changes (211891 vs 214730) (verified; `multistage.R:274, 276`).
 
 **How to make it order-free:** Fix the code to index both sides by the same key; until then, sort the input by that key (stratum, PSU, id, factor level) before calling.
