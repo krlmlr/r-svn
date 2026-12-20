@@ -23,6 +23,21 @@ Every function got two codes.
   - `K` one pass, keyed mergeable state that grows with the number of distinct keys (groups, cells, unique values, event times).
   - `P` several passes, each `M`/`A`/`K` (IRLS, Newton, EM, Lloyd; or a pre-pass that fixes levels, ranges, knots).
   - `H` holistic: order-free, but needs all rows at once (exact quantiles, ranks, distances, neighbors, tree growing).
+- **Already chunk-capable** marks a function that, as shipped, gives the same result when its rows arrive in pieces.
+  The label covers three different things:
+  - True streaming: the function never holds all rows and keeps only a small running state,
+    as `biglm::biglm()` with `update()`, `bigglm(data = function(reset))`, `speedglm::shglm()`, `write.table(append = TRUE)`,
+    and `xgboost` external memory do.
+  - A summary instead of rows: the function accepts sufficient statistics or counts that the caller computes chunk by chunk,
+    as `princomp(covmat =)`, `factanal(covmat =)`, `lavaan` with `sample.cov`, the table-based tests,
+    and `KernSmooth::locpoly(binned = TRUE)` do.
+  - Block processing: the input stays in memory and only intermediate matrices are built a block at a time.
+    This saves memory but is not out-of-core;
+    examples are `mgcv::bam(chunk.size =)`, `predict.gam(block.size =)`, and `bam.update()`, which keeps the full model frame.
+
+  The label does not mean correct under chunking.
+  `biglm` and `speedglm::updateWithMoreData()` take chunks and silently give wrong results when chunks differ in factor levels,
+  or, for `biglm`, when the formula uses `poly()` (sections 7 and 9 of `bugs.R`).
 
 Of the 1,223 entries, 5 carry no class, and 13 carry an order class but no chunk class.
 About 115 name a second order class for some arguments or outputs (such as `I` with `keyby=` and `S` with `by=`).
