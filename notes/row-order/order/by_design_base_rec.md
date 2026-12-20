@@ -1,9 +1,12 @@
 # By-design row-order dependence: base R and the recommended packages
 
 Scope: functions whose semantics treat data-frame rows as a sequence, as the complement of `catalog.md` (which records hidden dependence only).
-Sources are the R-devel checkout (`src/library/<pkg>/R`) and the recommended-package sources in `scratchpad/rec/<pkg>/R`.
-Every line marked "verified" was run in R 4.5.3 on a small data frame under a row permutation; the scripts are `order/tests_base/t01…t16*.R`, with `helpers.R`.
-`classify()` reports I (identical), E (the result permutes with the rows) or D (anything else); plots compare 400×400 cairo PNGs pixel by pixel.
+Sources are the R-devel sources of this repository (`src/library/<pkg>/R`) and the R sources of the installed recommended packages.
+Every line marked "verified" was run in R 4.5.3 on a small data frame under a row permutation.
+The verification scripts were run during the research but were not kept,
+so the script names t01 to t16 below, such as "Checks: t01, t02", are labels of lost scripts that only group the evidence.
+A shared helper of those scripts, `classify()`, reported I (identical), E (the result permutes with the rows) or D (anything else);
+plots were compared as 400×400 cairo PNGs pixel by pixel.
 
 Classes, as in the catalog:
 D = the result changes under row permutation;
@@ -38,7 +41,7 @@ Checks: t01, t02, t09, t13, t15.
 - `stats::StructTS`, `stats::tsSmooth` — ORDER=D; why: local-level/trend/BSM state-space model filtered along rows; df: column or 1-col df (multi-col errors); fix: sort, regular spacing.
 - `stats::KalmanLike`, `stats::KalmanRun`, `stats::KalmanSmooth` — ORDER=D; why: Kalman recursions over `y` in row order (verified for Like and Run); df: `y` as a column plus a model list; fix: sort.
 - `stats::HoltWinters` — ORDER=D; why: exponential-smoothing recursions; default starts `l.start = x[2]`, `b.start = x[2] - x[1]` (HoltWinters.R:59-63); df: via `as.ts()` (HoltWinters.R:40), column or 1-col df, seasonal models need `ts(…, frequency =)`; fix: sort, set frequency.
-- `stats::decompose` — ORDER=D; why: centred moving average over `frequency` consecutive rows, plus means per cycle position; df: `decompose(df)` errors "time series has no or less than 2 periods" because `as.ts()` gives frequency 1, `decompose(ts(df["x"], frequency = 4))` works; fix: sort, complete the grid, set start and frequency.
+- `stats::decompose` — ORDER=D; why: centered moving average over `frequency` consecutive rows, plus means per cycle position; df: `decompose(df)` errors "time series has no or less than 2 periods" because `as.ts()` gives frequency 1, `decompose(ts(df["x"], frequency = 4))` works; fix: sort, complete the grid, set start and frequency.
 - `stats::stl` — ORDER=D; why: loess smoothing of cycle subseries (all rows sharing a cycle position); df: only `ts(df$x, frequency =)`, a 1-col ts matrix errors "only univariate series are allowed" (verified); fix: as for `decompose`.
 - `stats::spectrum`, `stats::spec.pgram` — ORDER=D; why: periodogram = squared FFT of the ordered series; df: accepted via `as.ts()` (spectrum.R:102), multivariate with coherency and phase; fix: sort, regular spacing.
 - `stats::spec.ar` — ORDER=D; why: spectrum of a fitted AR model; df: errors even for 1 column ("must be a time series or an ar() fit"); column OK; fix: sort.
@@ -117,7 +120,7 @@ Checks: t03, t09, t11.
 - `base::sweep(df, 1, STATS)` — ORDER=D; why: `STATS` is aligned with rows by position (catalog; verified); df: via `as.matrix()`; fix: compute STATS from the same rows, or join by key.
 - `stats::lm`, `stats::glm`, `stats::nls`, `stats::model.frame` with `subset = <integer>` or a short logical, `stats::update(fit, subset = -1)` — ORDER=D; why: `subset` is evaluated and used as a row index (models.R:565), integers are positions and a short logical recycles (`subset = c(TRUE, FALSE)` takes every other row) (verified); df: `data =`; fix: a logical subset built from a column, e.g. `subset = t <= 20` (verified I).
 - `stats::pairwise.t.test(paired = TRUE)`, `stats::pairwise.wilcox.test(paired = TRUE)`, `stats::t.test(x[g == "a"], x[g == "b"], paired = TRUE)` — ORDER=D; why: the i-th observation of each group is paired by position (catalog for pairwise; verified the manual form); `t.test(y ~ g, paired = TRUE)` and the `wilcox.test` formula now error "cannot use 'paired' in formula method", steering users to `Pair(x, y) ~ 1` on a wide frame, which is I (verified); df: vectors/columns; fix: reshape wide by pair id, then `Pair()`.
-- Graphical parameter vectors shorter than the data (`col`, `pch`, `lty`, `cex`) — ORDER=D; why: recycled by row position (catalog conventions; `lattice::parallelplot` default colours, catalog); fix: map aesthetics from a column.
+- Graphical parameter vectors shorter than the data (`col`, `pch`, `lty`, `cex`) — ORDER=D; why: recycled by row position (catalog conventions; `lattice::parallelplot` default colors, catalog); fix: map aesthetics from a column.
 - not data-frame consumers: none beyond the above.
 
 ## Implicit index axis (x missing means x = row number)
@@ -133,7 +136,7 @@ Checks: t05, t09.
 ## Plot geometry follows row order
 
 Only items missing from the catalog are listed.
-Already covered there: `type = "l"/"b"/"o"/"c"` in `plot`/`plot.formula`/`lines.formula`, `matplot` index x, lattice `xyplot` types "l", "b", "o", "s", `cloud(type = "l")`, `parallelplot` colour recycling, `plot(y ~ 1)`, `barplot.formula` with `cbind()` LHS, `stars` layout, `dotchart`, `levelplot(region.type = "contour")`, `smoothScatter` ties, `chull` indices.
+Already covered there: `type = "l"/"b"/"o"/"c"` in `plot`/`plot.formula`/`lines.formula`, `matplot` index x, lattice `xyplot` types "l", "b", "o", "s", `cloud(type = "l")`, `parallelplot` color recycling, `plot(y ~ 1)`, `barplot.formula` with `cbind()` LHS, `stars` layout, `dotchart`, `levelplot(region.type = "contour")`, `smoothScatter` ties, `chull` indices.
 Checks: t02, t05, t06.
 
 - `graphics::plot.data.frame(type = "l")` (2 columns), `graphics::lines(df[c("x", "y")])`, `graphics::plot.default(type = "s" | "S")` — ORDER=D; why: consecutive rows are joined, and a step joins each row to the next (verified 11.8k, 11.8k and 7.4k px; types "p" and "h" 0 px); df: `plot.data.frame` → `plot(x[[1]], x[[2]], type)`, `lines` via `xy.coords`; fix: sort by x (or time) first.
@@ -158,7 +161,7 @@ Checks: t07, t08, t16.
 - `nlme::ACF.gls` — ORDER=D; why: the help page says `form = ~ t | g` gives a time covariate, but the code reads only `getGroupsFormula(form)` (gls.R:368) and lags by within-group position (gls.R:405-409), so `t` is ignored (verified D with `form = ~ tidx | Mare`); df: through the fit; fix: sort by (g, t) and insert NA rows for missing times before fitting.
 - `nlme::ACF.lme` — ORDER=D; why: no `form` at all, lags are positions within the innermost group (lme.R:837-849) (catalog; verified); df: through the fit; fix: as for `ACF.gls`.
 - `nlme::Variogram` (`.gls`, `.lme`, `.default`) — ORDER=D with the default `form = ~ 1` (distance = position within group), I with `form = ~ Time | g` (verified both); df: through the fit; fix: give the covariate.
-- `nlme::groupedData` — ORDER=E; why: rows stay in input order, the grouping factor is re-levelled by max response, which is I (catalog; verified); df: constructor; fix: none.
+- `nlme::groupedData` — ORDER=E; why: rows stay in input order, the grouping factor is re-leveled by max response, which is I (catalog; verified); df: constructor; fix: none.
 - `MASS::glmmPQL(correlation = corAR1())` — ORDER=D without a covariate (catalog); fix: `corAR1(form = ~ t | g)`.
 - `mgcv::bam(rho =, AR.start =)` — ORDER=D; why: AR1 whitening pairs each row with the previous one, and `AR.start` rows restart the chain (bam.r:478-492); global and within-series permutations change the fit, reordering whole series blocks does not (verified); df: `data =`, `AR.start` is a logical column; fix: sort by (series, time), then `AR.start = !duplicated(series)`.
 - `mgcv::bam.update` with `rho != 0` — ORDER=D; why: carries the last whitened row into the next batch (catalog); fix: append batches in time order.
@@ -174,7 +177,7 @@ Checks: t07, t08, t16.
 
 Checks: t08, t10.
 
-- `splines::interpSpline`, `splines::periodicSpline`, `splines::backSpline`, `stats::splinefun(method = "hyman" | "monoH.FC")`, `stats::ksmooth`, `stats::ecdf`, `stats::sortedXyData`, `stats::NLSstClosestX`, `base::cut` — ORDER=I (verified); why: they sort x (and pool ties) before using neighbour structure; df: columns.
+- `splines::interpSpline`, `splines::periodicSpline`, `splines::backSpline`, `stats::splinefun(method = "hyman" | "monoH.FC")`, `stats::ksmooth`, `stats::ecdf`, `stats::sortedXyData`, `stats::NLSstClosestX`, `base::cut` — ORDER=I (verified); why: they sort x (and pool ties) before using neighbor structure; df: columns.
 - `stats::approx`, `stats::spline`, `stats::isoreg`, `stats::lowess`, `stats::smooth.spline` with `x` supplied — ORDER=I (verified for isoreg and lowess; catalog for the rest); D only when `x` is missing (index axis above).
 - `survival::tmerge`, `cumtdc`, `cumevent`, `survfit(id =)`, `survcheck` — ORDER=I (verified); why: sort by id and time internally.
 - `nlme::Variogram(form = ~ t | g)` and covariate-based `cor*` classes — ORDER=I (verified).
@@ -185,7 +188,7 @@ Checks: t08, t10.
 
 Checks: t14.
 
-- `stats::kmeans(algorithm = "MacQueen")` — ORDER=D per pass; why: centres move after each row, in row order (verified after one iteration; the converged result matched on well-separated data); Hartigan–Wong and Lloyd with fixed centres were I here; df: `as.matrix()`; fix: Lloyd, or several random starts (catalog for ties and random starts).
+- `stats::kmeans(algorithm = "MacQueen")` — ORDER=D per pass; why: centers move after each row, in row order (verified after one iteration; the converged result matched on well-separated data); Hartigan–Wong and Lloyd with fixed centers were I here; df: `as.matrix()`; fix: Lloyd, or several random starts (catalog for ties and random starts).
 - `class::SOM`, `class::lvq1`/`lvq2`/`lvq3`/`olvq1`, `cluster::clara` — ORDER=R; why: online updates on randomly drawn row positions (catalog).
 
 ## Packages with no by-design sequence consumers

@@ -8,10 +8,12 @@ This complements `catalog.md`, which recorded only *hidden* order dependence.
 Method: the R sources in `src/<pkg>/R` were grepped for sequence primitives
 (`shift`, `lag`, `diff`, `cum*`, `rle`/`rleid`, `embed`, rolling and fill functions, `acf`, `ts`/`zoo`/`xts`, `.I`/`.GRP`, `order.by`),
 and exported names were scanned for sequence vocabulary (roll, run, lag, cum, locf, diff, first/last, drawdown, cusum, ewma, accum, runs).
-"verified" means a script in `order/tests_cran/` compares the result on a data frame with the result on the same rows permuted
+"verified" means that a script compared the result on a data frame with the result on the same rows permuted
 (`df[p, ]`, fixed permutation or seed, row-aligned outputs mapped back),
-run with R 4.5.3 and CRAN binaries whose versions match the scanned sources.
-The scripts print `ORDER-FREE` or `CHANGES under permutation` per check; `helper.R` holds the shared fixture.
+run with R 4.5.3 and CRAN binaries whose versions matched the scanned sources.
+The scripts printed `ORDER-FREE` or `CHANGES under permutation` per check and shared a common fixture.
+They were run during the research but were not kept,
+so the script names in parentheses below, such as (t_datatable.R), are labels of lost scripts that only group the evidence.
 "from source" cites `src/<pkg>/R/<file>:<line>`.
 
 Every entry below is ORDER=D unless the line says otherwise.
@@ -36,7 +38,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 
 ## Rolling / running windows
 
-- `data.table::frollmean`, `frollsum`, `frollmax`, `frollmin`, `frollprod`, `frollmedian`, `frollvar`, `frollsd`, `frollapply` — ORDER=D; depth=1; why: windows of n consecutive rows (right, left or centre aligned); a data frame or list rolls every column; `by=` rolls within groups in row order; df: `frollmean(df[cols], n)`, `DT[, m := frollmean(x, n), by = g]`; fix: sort first; time-based windows via `frolladapt(index, n)` plus `adaptive = TRUE`, which refuses an unsorted index; evidence: verified frollmean/frollapply/frolladapt (t_datatable.R), froll.R:115,153
+- `data.table::frollmean`, `frollsum`, `frollmax`, `frollmin`, `frollprod`, `frollmedian`, `frollvar`, `frollsd`, `frollapply` — ORDER=D; depth=1; why: windows of n consecutive rows (right, left or center aligned); a data frame or list rolls every column; `by=` rolls within groups in row order; df: `frollmean(df[cols], n)`, `DT[, m := frollmean(x, n), by = g]`; fix: sort first; time-based windows via `frolladapt(index, n)` plus `adaptive = TRUE`, which refuses an unsorted index; evidence: verified frollmean/frollapply/frolladapt (t_datatable.R), froll.R:115,153
 - `zoo::rollapply` (default method, used for data frames), `rollmean`, `rollsum`, `rollmax`, `rollmedian` — ORDER=D; depth=1; why: windows over positions 1..n of a vector or each column of a data frame; df: `rollapply(df[cols], width, FUN)`; fix: build a zoo with `order.by`/`read.zoo` first (windows then follow time, still by observation count); evidence: verified (t_zoo_xts.R), rollapply.R:38, rollmean.R:54
 - `TTR::SMA`, `EMA`, `WMA`, `DEMA`, `RSI`, `MACD`, `BBands`, `ATR`, `ADX`, `stoch`, `CCI`, `runSum`, `runMean`, `runSD`, `runMax`, `runPercentRank` — ORDER=D; depth=3; why: technical indicators over preceding rows; EMA- and Wilder-type recursions make every value depend on all earlier rows; df: column, or a data frame (HLC for `ATR`) via `try.xts(x, error = as.matrix)`, which keeps row order when row names are not dates; fix: date row names or xts (sorted; output comes back in time order); evidence: verified SMA/EMA/RSI/ATR/runSD (t_zoo_xts.R), MovingAverages.R:174
 - `RcppRoll::roll_mean`, `roll_sum`, `roll_sd`, `roll_var`, `roll_median`, `roll_max`, `roll_min`, `roll_prod` (and l/r variants) — ORDER=D; depth=1; why: fixed-width windows down each column; df: a data frame is rejected (error), so `as.matrix(df)` or a column; fix: inherent; evidence: verified (t_misc3.R)
@@ -46,7 +48,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 - `tsModel::runMean` — ORDER=D; depth=1; why: mean over lags 0..k by position (moving-average exposure); df: column; fix: inherent; evidence: verified (t_misc3.R)
 - `timeSeries::rollMean`, `rollMin`, `rollMax`, `rollStats` — ORDER=D; depth=2; why: windows by position over the stored rows, which the constructor does not sort; df: `timeSeries(df, charvec)`; fix: `sort(x)` first; evidence: verified rollMean (t_timeseries.R)
 - `pracma::movavg` — ORDER=D; depth=1; why: simple, triangular, weighted, modified, exponential and running moving averages along the vector; df: column; fix: inherent; evidence: verified (t_misc2.R), movavg.R:6
-- `pracma::hampel` — ORDER=D; depth=1; why: a point is an outlier relative to the median and MAD of its k neighbours on each side; df: column; fix: inherent; evidence: verified with a spike (t_misc2.R), hampel.R:6
+- `pracma::hampel` — ORDER=D; depth=1; why: a point is an outlier relative to the median and MAD of its k neighbors on each side; df: column; fix: inherent; evidence: verified with a spike (t_misc2.R), hampel.R:6
 
 ## Cumulative operations and carry-forward fills
 
@@ -78,7 +80,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 
 ## First/last and positional selection
 
-- `data.table::first`, `last` (and `head`/`tail` in grouped `j`, optimised by GForce) — ORDER=D; depth=1; why: first or last row of a data frame, or first or last element per group; df: `first(df)`, `DT[, first(x), keyby = g]`; fix: sort first; evidence: verified (t_datatable.R), last.R:5,46
+- `data.table::first`, `last` (and `head`/`tail` in grouped `j`, optimized by GForce) — ORDER=D; depth=1; why: first or last row of a data frame, or first or last element per group; df: `first(df)`, `DT[, first(x), keyby = g]`; fix: sort first; evidence: verified (t_datatable.R), last.R:5,46
 - `data.table` joins with `mult = "first"`/`"last"`, and rolling joins (`roll =`) into a lookup table with duplicated keys — ORDER=D; depth=1; why: among equal keys the row is chosen by position; with unique keys the lookup is sorted on `on =` and order-free (verified); df: `X[i, on = , roll = TRUE]`; fix: deduplicate the lookup table or add a tiebreak key; evidence: verified (t_datatable.R)
 - `data.table::frank(ties.method = "first")`, `dcast(fun.aggregate = function(v) v[1])` — ORDER=D; depth=1; why: ties ranked by position, cell value taken from the first row; df: column / data.table; fix: another `ties.method`, an order-free aggregate; evidence: verified (t_datatable.R)
 - `collapse::ffirst`, `flast` (default, matrix, data.frame, grouped_df) — ORDER=D; depth=2; why: first or last (non-NA by default) value per group; df: `ffirst(df, g)`; fix: `roworder(df, t)` first (verified); evidence: verified (t_collapse.R)
@@ -138,7 +140,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 
 - `geodist::geodist(x, sequential = TRUE)` — ORDER=D; depth=1; why: distances between consecutive rows of a lon/lat data frame, i.e. track legs (the full matrix is equivariant, verified); df: direct; fix: sort by time; evidence: verified (t_misc2.R)
 - `geosphere::distGeo`, `distHaversine` and siblings with `p2` missing, `bearing`, `lengthLine` — ORDER=D; depth=2; why: distances and bearings between consecutive rows, and line length along them; df: lon/lat data frame or matrix; fix: sort by time; evidence: verified distGeo/bearing/lengthLine (t_misc2.R, t_misc7.R), distGeo.R:6-8
-- `geosphere::areaPolygon`, `pracma::polyarea`, `sp::Polygon`, `spatstat.geom::owin(poly = )` — ORDER=D; depth=2/1/1/3; why: vertex rows in order define the ring; reordering (other than cyclic shift or reversal) changes the area, and `owin` errors on a ring it reads as clockwise; df: vertex data frame or its columns; fix: keep the digitising order; evidence: verified (t_misc2.R, t_misc6.R)
+- `geosphere::areaPolygon`, `pracma::polyarea`, `sp::Polygon`, `spatstat.geom::owin(poly = )` — ORDER=D; depth=2/1/1/3; why: vertex rows in order define the ring; reordering (other than cyclic shift or reversal) changes the area, and `owin` errors on a ring it reads as clockwise; df: vertex data frame or its columns; fix: keep the digitizing order; evidence: verified (t_misc2.R, t_misc6.R)
 - `pracma::trapz`, `cumtrapz`, `caTools::trapz` — ORDER=D; depth=1/1/2; why: trapezoid rule over consecutive (x, y) pairs, so an unsorted x (e.g. a concentration–time curve) gives a wrong AUC; df: `trapz(df$t, df$conc)`; fix: sort by x; evidence: verified (t_misc2.R), trapz.R:6
 
 ## Positional splits, folds and sampling designs
@@ -155,7 +157,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 ## Sequences within groups (counting process, panel, token streams)
 
 - Grouped variants listed above restart the sequence per group but still follow row order within it: `data.table` `by =`, `collapse` `g =`, `tsModel::Lag(group = )`, `dlnm::crossbasis(group = )`, `psych::mssd(group = )`, `sandwich::vcovPL(cluster = )`.
-- `udpipe::cooccurrence.character` (`skipgram`), `keywords_collocation`, `keywords_rake`, `keywords_phrases`, `txt_recode_ngram`, `txt_sentiment`, `paste.data.frame`, `as_conllu` — ORDER=D; depth=2; why: rows are tokens, so neighbours, collocations, contiguous candidate phrases (`rleid`), negators and amplifiers within `n_before` tokens, and pasted text follow row order within each document; df: the `udpipe()` annotation data frame; fix: sort by doc_id, paragraph_id, sentence_id, token_id; `cooccurrence(df, group =, term =)` and `document_term_frequencies` are order-free (verified); evidence: verified all but `as_conllu` (t_misc3.R, t_udpipe2.R), nlp_rake.R:65, udpipe_train.R:259
+- `udpipe::cooccurrence.character` (`skipgram`), `keywords_collocation`, `keywords_rake`, `keywords_phrases`, `txt_recode_ngram`, `txt_sentiment`, `paste.data.frame`, `as_conllu` — ORDER=D; depth=2; why: rows are tokens, so neighbors, collocations, contiguous candidate phrases (`rleid`), negators and amplifiers within `n_before` tokens, and pasted text follow row order within each document; df: the `udpipe()` annotation data frame; fix: sort by doc_id, paragraph_id, sentence_id, token_id; `cooccurrence(df, group =, term =)` and `document_term_frequencies` are order-free (verified); evidence: verified all but `as_conllu` (t_misc3.R, t_udpipe2.R), nlp_rake.R:65, udpipe_train.R:259
 - `JM::jointModel` — ORDER=D; depth=1; why: subjects in the survival fit are matched to the `lme` groups by position, not by id, so both data frames must list subjects in the same order; df: `lme(..., data = long)`, `coxph(..., data = surv)`; fix: sort both by id; evidence: from source (jointModel.R:112-132; man/jointModel.Rd:216-219)
 - `spacetime::STFDF` — ORDER=D; depth=3; why: full space–time grid whose data rows map to (space, time) by position, space varying fastest; `ST()` errors when times are unsorted; df: `STFDF(sp, time, data = df)`; fix: sort by time, then space as in `sp`; evidence: from source (STFDF-methods.R:5, ST-methods.R:9)
 - `eha::join.spells` — ORDER=D (bug); depth=1; why: meant to merge adjacent spells per id after sorting, but sorts only enter/exit/event; df: spell data frame; fix: sort by id, enter, exit first; evidence: verified (t_eha.R), join.spells.R:45-61
@@ -163,10 +165,10 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 ## Bugs and partial sequence checks found
 
 - `eha::join.spells` (depth 1) sorts `dat` by (id, enter, exit) but passes the covariates and the id codes to Fortran in the original row order (join.spells.R:45-61).
-  On unsorted input the output is scrambled: in t_eha.R two subjects' spells come back labelled with the wrong ids and covariates.
+  On unsorted input the output is scrambled: in t_eha.R two subjects' spells come back labeled with the wrong ids and covariates.
 - `bsts::bsts(timestamps = )` (depth 3) classes timestamps as "trivial" when `NoDuplicates()` and `NoGaps()` hold, and `NoGaps()` sorts before checking (format.timestamps.R:111-127, 145), so a permuted but complete daily series is treated as regular and the stamps are ignored.
   In t_bsts2.R the posterior state path then tracks y in permuted row order (r = 0.72) instead of time order (r = −0.36).
-- `geosphere::perimeter` (depth 2), matrix and data.frame methods, computes the geodesic legs and then returns `sum(abs(x))` of the coordinates (perimeter.R:66-68): 4 for a 1° square whose perimeter is about 443.8 km.
+- `geosphere::perimeter` (depth 2), matrix and data.frame methods, computes the geodesic legs between consecutive vertices, with no closing edge, and then returns `sum(abs(x))` of the coordinates (perimeter.R:66-68): 4 for a 1° square at the equator, where a corrected function would return about 333.2 km for the three legs it computes, or about 443.8 km if it closes the ring.
   It is order-free only because of this bug.
 - `sandwich::vcovPC` (depth 2) ignores `order.by` except to test balance (vcovPC.R:90-106); rows must be sorted cluster-major (t_vcovpc.R).
 - `wavelets::dwt` (depth 1) documents data-frame input (dwt.R:4-5) but fails on it.
@@ -183,7 +185,7 @@ Base R and recommended packages (depth 0, e.g. `stats::filter`, `stats::acf`, `n
 - `TTR` indicators on a data frame with date row names — ORDER=E up to presentation (S); depth=3; why: `try.xts()` succeeds and sorts; the output data frame comes back in time order, not input order; evidence: verified SMA (t_zoo_xts.R)
 - `PerformanceAnalytics` on data frames (`maxDrawdown`, `Return.cumulative`, `Return.annualized`, `Return.calculate`, `table.Autocorrelation`, `apply.rolling`) — ORDER=I; depth=3; why: `checkData()` requires date row names and converts to sorted xts (integer row names error); a bare numeric vector stays positional; evidence: verified (t_zoo_xts.R)
 - `timeSeries::returns` — ORDER=E; depth=2; why: sorts the series before differencing (fin-returns.R:103), unlike `lag` and `rollMean`; evidence: verified (t_timeseries.R)
-- `tsbox::ts_lag`, `ts_diff`, `ts_pc`, `ts_ts` on long data frames — ORDER=I/E; depth=3; why: series are keyed by the time column and regularised; evidence: verified (t_zoo_xts.R)
+- `tsbox::ts_lag`, `ts_diff`, `ts_pc`, `ts_ts` on long data frames — ORDER=I/E; depth=3; why: series are keyed by the time column and regularized; evidence: verified (t_zoo_xts.R)
 - `data.table` with `keyby =`, `setorder()`/`order()` in `i`, and rolling joins on unique keys — ORDER=I/E; depth=1; why: grouping and joins sort on the key; evidence: verified (t_datatable.R)
 - `collapse` with `t =` (`flag`, `fdiff`, `fgrowth`, `psacf`), `o =` (`fcumsum`, `seqid`), and value-based `fnth`, `fbetween`, `varying`, `timeid` — ORDER=I/E; depth=2; evidence: verified (t_collapse.R)
 - `lmtest::dwtest`/`bgtest`/`gqtest`/`harvtest`/`raintest`/`hmctest`, `sandwich::vcovHAC`/`NeweyWest`/`kernHAC`/`vcovPL`, `strucchange::gefp` with `order.by =` — ORDER=I; depth=2/2/3; why: the data are sorted by `order.by` before lagging; evidence: verified dwtest, NeweyWest, vcovPL, gefp (t_econ.R)

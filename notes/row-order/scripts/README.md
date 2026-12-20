@@ -52,7 +52,9 @@ Rscript $s/scan.R
 
 ## Results of the run on 2026-10-14
 
-The run used R 4.5.3.
+The scripts in this directory were reconstructed after the research from the code that was run on 2026-10-14.
+On the same inputs, the reconstructed scripts give byte-identical outputs to that code.
+The numbers below are from the original run, which used R 4.5.3.
 
 - Packages by depth: 4,637 at depth 1, 2,694 at depth 2, and 2,091 at depth 3.
 - Selected: 1,038 packages, of which 500 at depth 1, 305 at depth 2, and 233 at depth 3.
@@ -60,7 +62,8 @@ The run used R 4.5.3.
 - Scanned: 2,977 candidate functions in 424 packages.
 - The candidates were then split into six batches by depth and alphabet for manual classification.
 
-A rerun today gives different numbers, because CRAN changes daily.
+A rerun gives different numbers, because CRAN changes daily.
+A rerun on 2026-12-20 found 4,843 packages at depth 1, 2,799 at depth 2 and 2,160 at depth 3, and selected 1,051 packages.
 
 Download counts would measure use better than reverse dependencies.
 The cranlogs download-statistics API was not reachable during the run, which is why the ranking uses reverse-dependency counts.
@@ -70,4 +73,14 @@ The cranlogs download-statistics API was not reachable during the run, which is 
 - S4 methods defined with `setMethod()` are invisible to the scan, and so is compiled code.
 - Functions assigned inside `local()` or with `assign()` are missed.
   The scan only sees function definitions assigned to a name at the top level of a file.
+- S3 methods registered under an explicit function name, such as `S3method(print, foo, print_foo)`, are missed,
+  and so are delayed registrations such as `S3method(pkg::gen, cls)`, unless the function is also exported by name or by pattern.
+  `scan.R` takes the explicit name from column 4 of the `S3methods` matrix of `parseNamespaceFile()`.
+  That name is in column 3, and column 4 holds the package of a delayed registration.
+  The script was left as it was run, so that it reproduces the published numbers.
+- `depth.R` calls `available.packages()` with its default filters,
+  which drop packages that need a newer version of R or another operating system (47 packages on 2026-12-20).
+  These packages get no depth and are left out, and so is every package that needs them through Depends, Imports or LinkingTo.
+- `fetch.sh` reports failed downloads but not failed extractions, because it discards the error output of `tar`.
+  `scan.R` skips a package whose `NAMESPACE` fails to parse, and any R file that fails to parse, without a message.
 - False positives, such as print, format and coercion helpers, were expected and triaged by hand.

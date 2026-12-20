@@ -61,20 +61,20 @@ Entries per package group, split by mechanism number.
 - **CRAN depth 3**: 102 entries from 98 catalog lines, 6 verified.
   - By mechanism: 1: 12, 2: 2, 3: 5, 4: 5, 5: 3, 6: 11, 7: 4, 8: 46, 10: 2, 11: 9, 12: 3.
 
-## Changes to the draft taxonomy
+## Changes to the initial taxonomy
 
-- Draft class 1 is split into position as time or sequence (1) and position as identity (2), because the fixes differ: a time covariate versus an id or pairing key.
+- Initial class 1 is split into position as time or sequence (1) and position as identity (2), because the fixes differ: a time covariate versus an id or pairing key.
 - New class 3, positional alignment of side inputs: the frame is handled correctly, but a parallel vector, matrix or query result is matched to it by position.
-- New class 10, input order handed to user code: `tapply`, `by`, `aggregate`, `ave`, `dcast`, `plyr` and `data.table` `j` are order-free only for order-free callbacks, which the draft had no place for.
-- Draft class 3 now also covers prefixes that fix a global decision: schema or factor coding from the first rows or first chunk (`duckdb_read_csv`, `yyjsonr`, `biglm`).
-- Draft class 7 is broadened to algebraic non-uniqueness (QR/SVD signs in `lm$effects`, `prcomp`, `qda`, `mca`), which is not a floating-point effect.
-- Draft class 9 is widened from first-appearance-versus-sorted mix-ups to index bugs in general (`ff::csum` adds `l[[1]]` for `l[[i]]`).
-- Placements of draft examples: `JM` and `psych::alpha` stay in 4 (a representative row); `stats::SSfol` goes to 1 (the last row as the last time); `unstack` and paired tests go to 2; `max.col` ties go to 8; stable sorts go to 6.
+- New class 10, input order handed to user code: `tapply`, `by`, `aggregate`, `ave`, `dcast`, `plyr` and `data.table` `j` are order-free only for order-free callbacks, which the initial taxonomy had no place for.
+- Initial class 3 now also covers prefixes that fix a global decision: schema or factor coding from the first rows or first chunk (`duckdb_read_csv`, `yyjsonr`, `biglm`).
+- Initial class 7 is broadened to algebraic non-uniqueness (QR/SVD signs in `lm$effects`, `prcomp`, `qda`, `mca`), which is not a floating-point effect.
+- Initial class 9 is widened from first-appearance-versus-sorted mix-ups to index bugs in general (`ff::csum` adds `l[[1]]` for `l[[i]]`).
+- Placements of the initial examples: `JM` and `psych::alpha` stay in 4 (a representative row); `stats::SSfol` goes to 1 (the last row as the last time); `unstack` and paired tests go to 2; `max.col` ties go to 8; stable sorts go to 6.
 - Class 8 is sub-divided by what the draws are for, since its 159 entries otherwise hide the few that are traps (`max.col`, `rpart` xval, `bam` bases, `vcovBS` cluster order).
 
 ## Ten entries worth knowing about
 
-- `base::rowsum` on integer columns (9): a running C `int` turns into a sticky `NA` only for some orders of the same values; `sum()` and `colSums()` are safe (verified).
+- `base::rowsum` on integer columns (9): a running C `int` turns into a sticky `NA` only for some orders of the same values; the `NA` on overflow is documented in `?rowsum`, and `sum()` and `colSums()` avoid it (verified).
 - `stats::pairwise.t.test(paired = TRUE)`, `pairwise.wilcox.test` (2): pairs the k-th row of each group by position and offers no block argument (verified).
 - `gee::gee` (2): clusters are runs of contiguous `id`, so a shuffled frame turned 60 subjects into 296 clusters and changed robust SEs (verified).
 - `sandwich::vcovPL`/`vcovHAC`, `lmtest::dwtest`, `gmm::gmm` (1): defaults use row order as time, so `gmm()` IV coefficients on cross-sectional data move under permutation (verified).
@@ -187,7 +187,7 @@ Permuting the data frame without permuting the side input in lockstep silently a
 - `base::sweep` (`MARGIN = 1`) — `STATS` is aligned with the rows by position, so it must be permuted in lockstep with the data (from source).
 - `base::Ops.data.frame` — A short vector operand is recycled down the rows, so `df * c(10, 100)` scales alternate rows (verified; `dataframe.R:1639`).
 - `base::cbind.data.frame`, `base::data.frame` — Shorter arguments are recycled positionally down the rows (from source).
-- `lattice::parallelplot`, `lattice::panel.parallel` — Without `groups` the 7 default colours are recycled over rows by position; with `groups` z-order is row order (verified; `parallel.R:44, 61`).
+- `lattice::parallelplot`, `lattice::panel.parallel` — Without `groups` the 7 default colors are recycled over rows by position; with `groups` z-order is row order (verified; `parallel.R:44, 61`).
 - `MASS::lm.gls` — The n×n `W` is indexed by row position and must be permuted together with the rows (from source; `lm.gls.R:33-39`).
 - `sp::SpatialPointsDataFrame`, `sp::SpatialMultiPointsDataFrame` (`match.ID = FALSE`) — Coordinates and attribute rows are zipped by position (from source; `SpatialPointsDataFrame-methods.R:13-24`).
 - `GLMMadaptive::mixed_model` (`weights`) — Ids are coded by first appearance, and the per-subject `weights` vector is matched positionally to that order (from source; `mixed_model.R:104, 109`).
@@ -295,14 +295,14 @@ With tied data (rounded values, integer distances, factor modes) the chosen merg
 - `survival::residuals.coxph` (Schoenfeld) — Residual rows at tied event times follow input order (from source).
 - `survival::summary.aareg` (`slope`) — Cumulates event rows in input order within tied event times, so `slope` changes while coef/se/p do not (verified; `summary.aareg.R:41`).
 - `cluster::pam` — Among equal-cost swap candidates the medoid is chosen by row index (`ammax <= beter[i]`), so medoid ids change with duplicated rows (verified; `pam.c:270`).
-- `cluster::agnes` — Same tie behaviour as `hclust`: on tied integer data heights and the k = 4 cut changed (verified).
+- `cluster::agnes` — Same tie behavior as `hclust`: on tied integer data heights and the k = 4 cut changed (verified).
 - `cluster::medoids` — Ties among candidate medoids are resolved by index (from source).
 - `mgcv::k.check` (1-D k-index) — `diff(rsd[order(x)])` takes tied x in input order (from source; `plots.r:217`).
 - `data.table::setorder`, `data.table::setorderv`, `data.table::sort_by.data.table` — Stable sort: tied keys keep input order (from source).
 - `insight::get_datagrid.data.frame` (`.mode_value()`) — Ties for the mode are broken by first appearance (from source; `R/get_datagrid.R:1645-1650`).
 - `zoo::zoo`, `zoo::read.zoo`, `zoo::as.zoo.data.frame(order.by = )` — The constructor sorts by index (so input order is irrelevant), but tied index values keep input order (from source; `zoo.R:5`).
-- `mclust::Mclust`, `mclust::mclustBIC`, `mclust::densityMclust`, `mclust::MclustDA` — The agglomerative `hc()` initialisation merges tied values in position order, giving a different local optimum after permutation (verified; `mclust.R:660`).
-- `RANN::nn2` — Equidistant neighbours are ordered by kd-tree layout, which depends on input order (from source).
+- `mclust::Mclust`, `mclust::mclustBIC`, `mclust::densityMclust`, `mclust::MclustDA` — The agglomerative `hc()` initialization merges tied values in position order, giving a different local optimum after permutation (verified; `mclust.R:660`).
+- `RANN::nn2` — Equidistant neighbors are ordered by kd-tree layout, which depends on input order (from source).
 - `collapse::collap`, `collapse::collapv` — The default `catFUN = fmode` inherits its first-occurrence tie rule (from source).
 - `collapse::fmode` (default `ties = "first"`) — Returns the first value in row order reaching the maximum count: 2 on `c(1,3,2,2,4,4,1,7)`, 4 reversed (verified; `man/fmode.Rd:75`).
 - `datawizard::demean`, `datawizard::degroup` (`center = "mode"`) — `distribution_mode()` breaks ties by first appearance though its message claims the smallest value: `c(3,3,1,1)` gives 3 (verified; `descriptives.R:32-47`).
@@ -334,9 +334,9 @@ The visiting sequence is part of the algorithm, so another order reaches another
 
 12 entries, 3 verified.
 
-- `stats::kmeans` (Hartigan–Wong, MacQueen) — Points are visited in row order with immediate centre updates; only 12% (HW) and 30% (MacQueen) of permutations reproduced the centres (verified; `kmns.f`, `kmeans.c`).
+- `stats::kmeans` (Hartigan–Wong, MacQueen) — Points are visited in row order with immediate center updates; only 12% (HW) and 30% (MacQueen) of permutations reproduced the centers (verified; `kmns.f`, `kmeans.c`).
 - `class::lvq1`, `class::lvq2`, `class::lvq3`, `class::olvq1` — Codebook vectors are updated after every presented row, so the visiting sequence shapes the result (verified; `lvq.R:56`).
-- `class::SOM` — Online neighbourhood updates per presented row (from source; `class.c:401-417`).
+- `class::SOM` — Online neighborhood updates per presented row (from source; `class.c:401-417`).
 - `som::som`, `som::som.train` — Online SOM training visits samples in data order (compiled SOM_PAK port, inferred) (from source; `som.R:62-89`).
 - `e1071::matchControls` — Greedy nearest-control matching without replacement in case order, so earlier cases claim controls first (from source; `matchControls.R:49-60`).
 - `e1071::ica` — Online SGD over rows in input order for `epochs` passes (from source; `ica.R:34-41`).
@@ -456,8 +456,8 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 - `EMCluster::emcluster` (`init.EM`) — Random starts (`em.EM`, `Rnd.EM`) draw rows by position; invariant given `emobj` (from source; `R/fcn_init_EM.r:52-64`).
 - `dr::dr.weights` — Random sampling of rows (`nsamples`) (from source).
 - `AlgDesign::optFederov`, `AlgDesign::optMonteCarlo` — `nRepeats` random starts index candidate rows (from source; `R/FederovOpt.R:9`).
-- `mda::mda` — Starting subclasses come from per-class `kmeans` with random centres and restarts (from source; `mda.start.R`).
-- `mclust::Mclust` (n > 2000) — Initialisation draws a random row subset (from source; `mclust.R:596`).
+- `mda::mda` — Starting subclasses come from per-class `kmeans` with random centers and restarts (from source; `mda.start.R`).
+- `mclust::Mclust` (n > 2000) — Initialization draws a random row subset (from source; `mclust.R:596`).
 - `SSBtools::Extend0rnd1` — Random extra rows via `sample()` (from source; `Extend0rnd1.R:74`).
 - `som::som(init = "sample")` — Initial codes drawn as random rows (from source; `som.R:10`).
 - `flexmix::flexmix` — Initial posteriors assign a random cluster per observation, and SEM/random classification steps sample per row (from source; `flexmix.R:263, 278, 420`).
@@ -467,15 +467,15 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 - `robustbase::ltsReg` — FAST-LTS random row subsets (from source).
 - `robustbase::glmrob` (`weights.on.x = "robCov"`, `"covMcd"`) — Inherits the random subsets of the robust covariance (from source).
 - `Rtsne::Rtsne.data.frame` — Random initial embedding indexed by row (from source).
-- `h2o::h2o.kmeans` — Random or PlusPlus initialisation with a seed (from source).
+- `h2o::h2o.kmeans` — Random or PlusPlus initialization with a seed (from source).
 - `betareg::betamix` — flexmix EM with random initial clustering per row (from source).
 - `rrcov::CovMcd`, `rrcov::CovMve`, `rrcov::CovSest`, `rrcov::CovMest`, `rrcov::CovMMest`, `rrcov::CovSde`, `rrcov::PcaHubert`, `rrcov::Linda`, `rrcov::Wilks.test(method = "mcd")` — Random elemental subsets or directions are indexed by row (from source; `Wilks.test.R:130, 222-226`).
 - `prospectr::naes` — k-means with random starts (from source).
 - `mvoutlier::aq.plot`, `mvoutlier::dd.plot`, `mvoutlier::uni.plot` and siblings — Built on `covMcd` random subsets (from source).
-- `Rmixmod::mixmodCluster`, `Rmixmod::mixmodLearn` — Random or smallEM initialisation (from source).
+- `Rmixmod::mixmodCluster`, `Rmixmod::mixmodLearn` — Random or smallEM initialization (from source).
 - `mixture::gpcm`, `movMF::movMF` — Random or k-means starts (from source; `gh_mixture.R:4, 143`).
 
-### 8d. Monte Carlo permutation and randomisation tests
+### 8d. Monte Carlo permutation and randomization tests
 
 23 entries.
 
@@ -497,7 +497,7 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 - `twosamples::ks_test`, `twosamples::cvm_test`, `twosamples::ad_test`, `twosamples::wass_test`, `twosamples::dts_test`, `twosamples::kuiper_test` — Permutation p-values permute pooled positions (from source).
 - `h2o::h2o.permutation_importance` — `n_samples = 10000` subsample plus permutations (from source; `R/permutation_varimp.R:31-34`).
 - `geoR::variog.mc.env`, `geoR::sample.geodata` — `data[sample(1:n.data)]` permutations (from source; `R/variogram.R:952-953`).
-- `caper::fusco.test`, `caper::phylo.d` — Randomisation tests (from source).
+- `caper::fusco.test`, `caper::phylo.d` — Randomization tests (from source).
 - `labdsv::indval` — The permutation test reshuffles cluster labels by position; indicator values are invariant (from source; `R/indval.R:29`).
 - `ranger::importance_pvalues` (Altmann) — Refits on permuted responses (from source).
 - `metafor::rma.uni(test = "permutation")`, `metafor::permutest` — Permutation tests (from source).
@@ -508,7 +508,7 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 12 entries.
 
 - `base::max.col` (default `ties.method = "random"`) — Draws `unif_rand()` per tied row in row order, so the same seed gives different winners after permutation (verified; `src/appl/maxcol.c:75`).
-- `MASS::lda(CV = TRUE)`, `MASS::qda(CV = TRUE)` — Global `min(dist)` normalisation underflows an outlier's posterior to `NaN`, and its class then comes from `max.col` random ties (verified; `lda.R:185`, `qda.R:161`).
+- `MASS::lda(CV = TRUE)`, `MASS::qda(CV = TRUE)` — Global `min(dist)` normalization underflows an outlier's posterior to `NaN`, and its class then comes from `max.col` random ties (verified; `lda.R:185`, `qda.R:161`).
 - `MASS::predict.lda`, `MASS::predict.qda`, `MASS::predict.polr(type = "class")` — Class labels use `max.col`, whose random tie-breaking is drawn per row in row order (from source; `lda.R:288`, `qda.R:294`).
 - `nnet::predict.nnet`, `nnet::predict.multinom` (`type = "class"`) — `max.col` ties are broken at random per row (from source; `nnet.R:228`, `multinom.R:195`).
 - `class::knn`, `class::knn1` — Vote ties draw `unif_rand()` in test-row order (verified; `class.c:197`).
@@ -533,7 +533,7 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 - `nlme::simulate.lme` — `set.seed(seed)` and draws are indexed by row and group, then refits (from source; `simulate.R:153`).
 - `JM::survfitJM.jointModel` (`simulate = TRUE`) — Monte Carlo per subject (from source; `R/survfitJM.jointModel.R:175, 193`).
 - `dbarts::bart2`, `dbarts::dbarts`, `dbarts::rbart_vi`, `dbarts::xbart` — MCMC over trees and random CV folds in `xbart` (from source).
-- `statmod::qresiduals` — Randomised quantile residuals draw `runif(length(y))` per row (from source; `qres.R:34`).
+- `statmod::qresiduals` — Randomized quantile residuals draw `runif(length(y))` per row (from source; `qres.R:34`).
 - `vegan::specaccum(method = "random")` — Random site orderings drawn by position (from source).
 - `zCompositions::lrDA` — Data augmentation MCMC (from source).
 - `lqmm::lqm.counts` — Jittering draws per row (from source).
@@ -552,12 +552,12 @@ The result is invariant in distribution, but with a fixed seed it changes under 
 
 ## 9. Accumulation order and algebraic non-uniqueness
 
-The mathematical result is order-free but the computed one is not: integer partial sums overflow depending on their order, floating-point noise creates or breaks ties, a non-convex optimiser amplifies rounding, and QR or SVD factors are unique only up to sign.
+The mathematical result is order-free but the computed one is not: integer partial sums overflow depending on their order, floating-point noise creates or breaks ties, a non-convex optimizer amplifies rounding, and QR or SVD factors are unique only up to sign.
 Headline estimates usually agree, while secondary components such as `$effects`, loading signs, tie counts or concordance differ.
 
 10 entries, 8 verified.
 
-- `base::rowsum` (integer columns) — Integer partial sums overflow to a sticky `NA` depending on summation order; a permutation of `c(.Machine$integer.max, 1L, -1L)` avoids it (verified; `src/main/unique.c:2035`).
+- `base::rowsum` (integer columns) — Integer partial sums overflow to a sticky `NA` depending on summation order; the `NA` on overflow is documented in `?rowsum`, and a permutation of `c(.Machine$integer.max, 1L, -1L)` avoids it, as do `sum()` and `colSums()` (verified; `src/main/unique.c:2035`).
 - `stats::lm` (`$effects`, `$qr`) — Householder QR depends on row order: `$effects` and `qr.R()` row signs change; coefficients and tests do not (verified).
 - `stats::aov` with `Error()` — Stratum sums of squares are invariant, but per-stratum `qty`/effects rows depend on the QR's row order (from source; `aov.R:106-125`).
 - `stats::prcomp` — SVD has no sign convention; `rotation` and score signs flip under permutation, `sdev` invariant (verified; `prcomp.R:40`).
@@ -653,7 +653,7 @@ It turns into a value change downstream as soon as something keys on position: a
 - `memisc::Reshape`, `memisc::to.data.frame` — Output order follows input order and `id` values (from source).
 - `maditr::take`, `maditr::query`, `maditr::take_if`, `maditr::rollup`, `maditr::cube`, `maditr::groupingsets` (`by`) — Wrap `DT[i, j, by]`, so groups come in first-appearance order; `keyby` sorts (from source; `let.R:405-460`).
 - `plyr::ddply` and siblings (more than 2^31 combinations) — Group ids switch to `match(char_id, unique(char_id))`, i.e. first appearance (from source; `id.r:44-46`).
-- `udpipe::document_term_frequencies`, `udpipe::document_term_matrix` — Documents are levelled by `unique()`, so DTM rows follow first appearance (from source; `nlp_flow.R:285`).
+- `udpipe::document_term_frequencies`, `udpipe::document_term_matrix` — Documents are leveled by `unique()`, so DTM rows follow first appearance (from source; `nlp_flow.R:285`).
 - `statnet.common::compress_rows.data.frame` — Distinct rows and counts are invariant; the returned `ordering` attribute is positional (from source; `misc.utilities.R:221-229`).
 - `marginaleffects::predictions(variables = "x")` (fewer than 6 values) — Counterfactual values are `unique()` in first-appearance order, so output rows follow input (from source; `R/sanitize_variables.R:162-164`).
 - `caper::comparative.data` — Rows are reordered to tree order via `match()`; residue is presentation only (from source; `R/comparative.data.R:52-57`).
@@ -681,7 +681,7 @@ On sorted input the orders coincide and the bug is invisible; on unsorted input 
 - `ff::csum`, `ff::cmean` (`na.rm = TRUE`) — Add `l[[1]]` instead of `l[[i]]`, so the first chunk is counted repeatedly: `csum(c(1,NA), c(2,3), na.rm = TRUE)` gives `2 NA` (verified; `CFUN.R:238, 254, 288, 311`).
 - `sampling::strata` — `size` is matched to strata in first-appearance order of `unique(data[, stratanames])`, so reversing rows swaps sizes (a = 2, b = 8 becomes 8, 2) (verified; `strata.r:50`).
 - `bain::t_test.formula` — `n` and `v` follow `unique()` first-appearance order while estimates follow `levels(g)`: BF.c 3.87 vs 7.49 after permutation (verified; `R/t_test_wrapper.R:145-148, 154-156`).
-- `speedglm::updateWithMoreData`, `speedglm::update.speedlm(add = TRUE)` — Merged level set is unsorted, yet chunk X'X and X'y are added positionally; a chunk lacking a middle level permutes dummies (level-b effect 0.315, labelled `fa`, vs 0.995) (verified; `speedlm.R:312, 343-379`).
+- `speedglm::updateWithMoreData`, `speedglm::update.speedlm(add = TRUE)` — Merged level set is unsorted, yet chunk X'X and X'y are added positionally; a chunk lacking a middle level permutes dummies (level-b effect 0.315, labeled `fa`, vs 0.995) (verified; `speedlm.R:312, 343-379`).
 - `survey::svydesign(pps = "brewer")` — `scale[!duplicated(cluster)]` (first appearance) multiplies `rowsum(x, cluster)` (sorted), so the variance changes (211891 vs 214730) (verified; `multistage.R:274, 276`).
 
 **How to make it order-free:** Fix the code to index both sides by the same key; until then, sort the input by that key (stratum, PSU, id, factor level) before calling.

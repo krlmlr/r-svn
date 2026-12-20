@@ -1,9 +1,9 @@
 # Rubric: order-free, chunkable data-frame consumers
 
 Research question:
-which functions that accept a data frame (directly, via `data=` + formula, via `newdata=`, or via an `x` that is
-coerced from a data frame) do not care about row order, and could be rewritten to consume the rows chunk by chunk
-(streaming / out-of-core: read chunk, update state, discard chunk, finish)?
+which functions that accept a data frame (directly, via `data=` + formula, via `newdata=`, or via an `x` that is coerced from a data frame)
+do not care about row order,
+and could be rewritten to consume the rows chunk by chunk (streaming / out-of-core: read chunk, update state, discard chunk, finish)?
 
 ## ORDER class (pick one)
 
@@ -32,11 +32,12 @@ coerced from a data frame) do not care about row order, and could be rewritten t
   groups, factor-level cells, unique x values, unique event times
   (e.g. `table()`, `xtabs()`, `rowsum()`, `aggregate()` with decomposable FUN, Kaplan–Meier counts).
 - `P` multiple passes, each pass of type M/A/K:
-  iterative estimation (IRLS, Newton, Fisher scoring, EM, Lloyd's k-means, `optim()` over a log-likelihood that is a sum of row contributions),
+  iterative estimation (IRLS, Newton, Fisher scoring, EM, Lloyd's k-means),
+  `optim()` over a log-likelihood that is a sum of row contributions,
   or a pre-pass to fix global quantities (factor levels, ranges, centering/scaling, `poly()`/`ns()`/`bs()` knots, breaks).
   Say how many passes and what the per-pass state is.
 - `H` holistic: order-invariant, but needs all rows at once, no bounded exact mergeable state
-  (exact quantiles/medians/MAD/ranks, sorting, pairwise distances, nearest neighbours, kernel matrices, exact permutation tests,
+  (exact quantiles/medians/MAD/ranks, sorting, pairwise distances, nearest neighbors, kernel matrices, exact permutation tests,
   local regression, tree growing with arbitrary split points).
   Mention the realistic escape hatch:
   approximation (t-digest/KLL quantile sketches, reservoir sampling, pre-binning),

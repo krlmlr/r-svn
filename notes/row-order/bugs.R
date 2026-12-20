@@ -1,19 +1,23 @@
-# Reproducers for bugs found while checking which R functions ignore row order.
+# Reproducers for bugs found while checking which R functions ignore row order,
+# and for one documented behavior whose result depends on row order.
 #
 # Run with `Rscript bugs.R`; the script installs nothing.
 # It needs the CRAN packages biglm, speedglm and geosphere,
 # and the recommended packages MASS, KernSmooth, class and survival.
-# Each section states what is wrong and what the correct result is.
+# Each bug section states what is wrong and what the correct result is.
 # The `#>` lines show the output of a run on 2026-12-20 with R 4.5.3,
 # and the package versions of that run are printed at the end.
 
 # 1. base::rowsum() ------------------------------------------------------------
 
-# For integer columns, an overflow turns the running sum into NA,
-# and an NA sum stays NA, so the result depends on row order.
-# Expected: 2147483647 for both orders, as `sum()` gives.
-# Observed: NA in the original order,
-# and 2147483647 with the last two rows swapped.
+# Documented behavior whose result depends on row order, not a bug.
+# For integer arguments, src/library/base/man/rowsum.Rd documents that
+# "over/underflow in forming the sum results in NA".
+# Whether a partial sum overflows depends on the order of the rows:
+# the original order overflows after the first two rows and gives NA,
+# while the order with the last two rows swapped never overflows
+# and gives 2147483647.
+# `sum()`, which switches to a double accumulator, and `colSums()` avoid this.
 x <- c(.Machine$integer.max, 1L, -1L)
 g <- c(1, 1, 1)
 rowsum(x, g)
@@ -23,6 +27,8 @@ rowsum(x[c(1, 3, 2)], g)
 #>         [,1]
 #> 1 2147483647
 sum(x)
+#> [1] 2147483647
+colSums(matrix(x))
 #> [1] 2147483647
 
 # 2. stats::quade.test() -------------------------------------------------------
@@ -254,14 +260,19 @@ coef(speedglm::updateWithMoreData(speedglm::speedlm(y ~ x + f, c1), c2))
 
 # 10. geosphere::perimeter() ---------------------------------------------------
 
-# The matrix method computes the geodesic distances between the vertices
+# The matrix method computes the geodesic distances between consecutive
+# vertices, with no closing edge from the last vertex back to the first,
 # but returns the sum of the absolute coordinates.
-# Expected: about 443771 m for a 1-degree square at the equator,
-# the sum of the four edge lengths.
+# Expected, for a 1-degree square at the equator:
+# about 333197 m, the sum of the three legs that it computes,
+# if a corrected function keeps the path open,
+# or about 443771 m, the sum of all four edges, if it closes the ring.
 # Observed: 4.
 p <- rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1))
 geosphere::perimeter(p)
 #> [1] 4
+sum(geosphere::distGeo(p[-4, ], p[-1, ]))
+#> [1] 333196.5
 sum(geosphere::distGeo(p, p[c(2:4, 1), ]))
 #> [1] 443770.9
 

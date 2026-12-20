@@ -11,7 +11,8 @@ This synthesis draws on three detailed files, all in `order/`:
 
 "Checked" means the function was run on a small data frame and on a row-permuted copy with a fixed seed, and the results compared.
 Coverage limits are the same as before:
-1,038 of about 9,400 depth-1–3 CRAN packages, ranked by reverse dependencies, and only functions that accept data frames.
+1,038 of about 9,400 depth-1–3 CRAN packages, selected by reverse dependencies and keywords (see `README.md`),
+and only functions that accept data frames.
 
 ## Answer in brief
 
@@ -29,7 +30,7 @@ A function depends on row order for one of six reasons.
 3. **Random draws are indexed by row position.**
    Bootstrap, cross-validation folds, random starts, subsamples, permutation tests, random tie-breaking.
    The result is invariant in distribution but changes under permutation with a fixed seed.
-4. **Numerical artefacts of accumulation order.**
+4. **Numerical artifacts of accumulation order.**
    Floating-point sums differ in the last bits, integer overflow can depend on order, and QR/SVD signs are not unique.
 5. **Presentation only.**
    The set of results is unchanged, but output order, labels, levels, or the reference category follow first appearance.
@@ -44,7 +45,7 @@ name ids and pairs explicitly, break ties by a sorted key, and derive random num
 
 - base and stats:
   - `ts()`/`as.ts()` on a data frame call `data.matrix()`.
-    As a result, `acf()`, `ar()`, `filter()`, `spectrum()` and `HoltWinters()` analyse *every* column, ids, dates and codes included,
+    As a result, `acf()`, `ar()`, `filter()`, `spectrum()` and `HoltWinters()` analyze *every* column, ids, dates and codes included,
     with row position as time (verified).
   - `diff()`, `embed()`, `filter()`, `acf()`/`pacf()`/`ccf()`, `ar()`, `arima()`, `StructTS()`, `KalmanLike()`, `HoltWinters()`,
     `decompose()`, `stl()`, `spectrum()`, `Box.test()`, `PP.test()`, `aggregate.ts()`, `na.contiguous()`, `runmed()`, `smooth()`,
@@ -96,8 +97,9 @@ These look like ordinary cross-sectional functions, which is what makes them tra
 
 - `gee::gee()` forms clusters from runs of contiguous equal `id`:
   shuffling turned 60 subjects into 296 clusters and changed the robust SEs (verified).
-- `pairwise.t.test()`/`pairwise.wilcox.test()` with `paired = TRUE`, `effsize::cohen.d(paired = TRUE)` and
-  `lsr::pairedSamplesTTest()` (long form) pair the k-th row of each group.
+- Paired tests that pair the k-th row of each group:
+  `pairwise.t.test()`/`pairwise.wilcox.test()` with `paired = TRUE`, `effsize::cohen.d(paired = TRUE)`,
+  and `lsr::pairedSamplesTTest()` (long form).
 - `reshape(direction = "long")` without `idvar` uses row numbers as ids; `unstack()` pairs the i-th occurrence of every group.
 - `multgee` without `repeated =` numbers occasions by position; `mstate::msprep()` and `dfidx` derive ids from position.
 
@@ -122,8 +124,9 @@ These look like ordinary cross-sectional functions, which is what makes them tra
 
 ### Positional subsets and prefixes (15 entries)
 
-- `head()`/`tail()`, `gbm(train.fraction =)` (trains on the first rows), consecutive or interleaved CV folds (`chemometrics`, `cvTools`,
-  `h2o` with `fold_assignment = "Modulo"`), `aplpack::bagplot()` positional subsample above 300 rows.
+- `head()`/`tail()`, `gbm(train.fraction =)` (trains on the first rows),
+  consecutive or interleaved CV folds (`chemometrics`, `cvTools`, `h2o` with `fold_assignment = "Modulo"`),
+  and the positional subsample of `aplpack::bagplot()` above 300 rows.
 - Global decisions from the first chunk or first rows: schema inference in readers, `biglm`'s model coding from the first chunk.
 
 ### Ties broken by encounter order (44 entries)
@@ -134,12 +137,12 @@ These look like ordinary cross-sectional functions, which is what makes them tra
 - Clustering and scaling: `hclust()` (except single linkage), `cluster::agnes()`/`pam()`, `MASS::isoMDS()`,
   `mclust::Mclust()` (ties in its hierarchical start).
 - Sorting and ranking: stable `order()`/`sort_by()`, `rank(ties.method = "first")`, `KernSmooth::dpill()`,
-  `MatchIt` nearest-neighbour matching without a propensity score.
+  `MatchIt` nearest-neighbor matching without a propensity score.
 
 ### Sequential and online algorithms (12 entries)
 
-`kmeans()` Hartigan–Wong (default) and MacQueen update centres row by row,
-so only 12% and 30% of 40 permutations agreed even from fixed centres (Lloyd: 100%).
+`kmeans()` Hartigan–Wong (default) and MacQueen update centers row by row,
+so only 12% and 30% of 40 permutations agreed even from fixed centers (Lloyd: 100%).
 Also `class::SOM()`, `som`, `vegan::specaccum(method = "collector")`, `rmeta::cummeta()`, `metafor::cumul()`.
 
 ### User code receives rows in input order (14 entries)
@@ -163,10 +166,12 @@ It matters for reproducibility, because a fixed seed no longer reproduces a resu
   `chisq.test(simulate.p.value = TRUE)`, `fisher.test(simulate.p.value = TRUE)`, `ks.test()` simulation (they draw from the margins),
   `nnet` start weights, `poLCA`.
 
-## 4. Numerical artefacts (10 entries)
+## 4. Numerical artifacts (10 entries)
 
 - `rowsum()` on integer columns: a running C `int` becomes a sticky `NA` when a partial sum overflows,
-  so `c(INT_MAX, 1L, -1L)` gives `NA` and `c(INT_MAX, -1L, 1L)` gives `INT_MAX` (re-checked); `sum()` and `colSums()` are safe.
+  so `c(INT_MAX, 1L, -1L)` gives `NA` and `c(INT_MAX, -1L, 1L)` gives `INT_MAX` (see `bugs.R`).
+  The `NA` on overflow is documented in `?rowsum`, so this is an order dependence rather than a bug.
+  `sum()`, which switches to a double accumulator, and `colSums()` avoid it.
 - Floating-point summation order: every "invariant" fit agrees only to `all.equal()`, not bitwise.
   `survival::concordance()` detects ties by exact equality,
   and identical rows can get linear predictors one ulp apart depending on their position.
@@ -192,14 +197,14 @@ All reproduced; most are outside base R.
 - `bain::t_test.formula()`: group n and variance follow first appearance, means follow factor levels; Bayes factor 3.87 vs 7.49.
 - `survey::svydesign(pps = "brewer")`: first-appearance PSU scale factors multiply PSU totals sorted by id; variance depends on row order.
 - `sampling::strata()`: `size` matched to strata by first appearance; reversing the rows swaps the sample sizes.
-- `survival::survcondense()`: keeps the wrong start time on unsorted input (re-checked).
+- `survival::survcondense()`: keeps the wrong start time on unsorted input (see `bugs.R`).
 - `MASS::loglm()` on a data frame with repeated cells and an offset attaches offsets to the wrong rows.
 - `eha::join.spells()` sorts the spells but passes covariates and ids in the original order, scrambling them on unsorted input.
 - `sandwich::vcovPC()` ignores `order.by` except to check balance; rows must already be sorted by cluster.
 - `bsts(timestamps =)` treats a permuted but complete daily series as regular and ignores the stamps.
 - `graphics::spineplot()` with a Date x takes axis labels by position and errors on unsorted input.
 - Not order bugs, found on the way: `geosphere::perimeter()` returns the sum of the absolute coordinates instead of the perimeter
-  (re-checked: 4 for a 1° square), and `ff::csum()`/`cmean()` with `na.rm = TRUE` add the first chunk repeatedly.
+  (4 for a 1° square in `bugs.R`), and `ff::csum()`/`cmean()` with `na.rm = TRUE` add the first chunk repeatedly.
 
 ## A data frame treated as a sequence of columns
 

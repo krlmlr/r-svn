@@ -8,8 +8,11 @@
 # body and name (whether the body or the name matched), nlines and depth.
 #
 # Only top-level assignments `name <- function(...)` or `name = function(...)`
-# are seen, and only for functions exported by name, by pattern,
-# or as registered S3 methods.
+# are seen, and only for functions exported by name or by pattern,
+# or registered as S3 methods under their default name `generic.class`.
+# S3 methods registered under an explicit function name,
+# and delayed registrations `S3method(pkg::gen, cls)`, are missed
+# (see the comment at the S3 method test below).
 # A function is a candidate when any of these holds:
 # - it has a data-like argument, and its body mentions model frames,
 #   data-frame coercion or formulas;
@@ -67,6 +70,13 @@ scan_pkg <- function(p) {
   }
 
   # Registered S3 methods: generic.class, or the explicit function name.
+  # This test is kept as it was run, because the published numbers come from it,
+  # but it reads the wrong column of the S3methods matrix of
+  # parseNamespaceFile(): column 3 holds the explicit function name,
+  # and column 4 the package of a delayed `S3method(pkg::gen, cls)`.
+  # As a result, a method registered under an explicit name is looked up as
+  # generic.class, and a delayed registration is looked up under its package
+  # name, so neither is found unless it is also exported by name or pattern.
   s3 <- if (length(ns$S3methods)) {
     ifelse(
       is.na(ns$S3methods[, 4]),
