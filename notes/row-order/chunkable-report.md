@@ -28,27 +28,28 @@ Every function got two codes.
 The label covers four different things:
 
 - True streaming: the function never holds all rows at once and keeps only a running state.
-  Examples are `biglm::biglm()` with `update()`, `bigglm()`, `speedglm::speedlm()` with `updateWithMoreData()`, `speedglm::shglm()`,
-  and `write.table(append = TRUE, col.names = FALSE)`.
+  Examples are `biglm::biglm()` with `update()`, `bigglm(data = function(reset))`, `speedglm::speedlm()` with `updateWithMoreData()`,
+  `speedglm::shglm()`, and `write.table(append = TRUE, col.names = FALSE)`.
   `xgboost` external memory streams batches too, but caches every row on disk and keeps all labels in memory.
+  `mgcv::bam.update()` appends new rows by updating its QR factor, but keeps the full model frame and the basis of the first fit.
 - A summary instead of rows: the function accepts sufficient statistics or counts that the caller computes chunk by chunk.
   Examples are `princomp(covmat =)`, `factanal(covmat =)`, `lavaan` with `sample_cov`, the table-based tests,
   and `KernSmooth::locpoly(binned = TRUE)`.
 - Block processing: the input stays in memory and only intermediate matrices are built a block at a time.
   This saves memory but is not out-of-core.
   Examples are `mgcv::bam(chunk.size =)` and `predict.gam(block.size =)`.
-  `bam.update()` appends rows but keeps the full model frame, and the basis stays as the first fit built it.
 - Approximate, subsampling or column-wise designs, which appear in the CRAN list below.
-  Examples are `quantreg::rq(method = "pfn")`, `robustbase` subset partitioning, `h2o`,
-  and `survey`'s database-backed designs, which load columns rather than row chunks.
+  Examples are `quantreg::rq(method = "pfn")` and `robustbase` subset partitioning, which still hold all rows in memory,
+  `h2o`, and `survey`'s database-backed designs, which load columns rather than row chunks.
 
 The label does not mean correct under chunking.
 `biglm::biglm()` and `bigglm()` build the model frame of each chunk on its own.
-They silently mis-fit chunks whose factor levels differ but have the same count,
-and any formula with a data-dependent term such as `poly()`;
-with a different number of levels they stop with "model matrices incompatible".
-`speedglm::updateWithMoreData()` silently mis-fits a chunk that lacks a factor level other than the first.
-Sections 7 and 9 of `bugs.R` reproduce both.
+They silently mis-fit chunks whose factor levels differ but have the same count.
+They also silently mis-fit a formula with a data-dependent term such as `poly()`.
+With a different number of levels, at least two, they stop with "model matrices incompatible".
+`speedglm::updateWithMoreData()` silently mis-fits a chunk that lacks a level coming after one it has,
+for example a chunk with "a" and "c" but not "b".
+Sections 7 (`biglm`) and 9 (`speedglm`) of `bugs.R` reproduce the silent mis-fits.
 
 Of the 1,223 entries, 5 carry no class, and 13 carry an order class but no chunk class.
 About 115 name a second order class for some arguments or outputs (such as `I` with `keyby=` and `S` with `by=`).
@@ -179,7 +180,7 @@ but overplotting order follows input order (`S`), and `type = "l"` connects rows
 - Fitters: `biglm::biglm()`/`update()` (incremental Givens QR) and `bigglm(data = function(reset))` (one pass per IRLS iteration);
   `speedglm::shglm(datafun =)` and `updateWithMoreData()`; `fastglm::fastglm_streaming()`; `xgboost` `xgb.DataIter`/`xgb.ExtMemDMatrix`;
   `leaps::regsubsets()` (with a `biglm` method); `irlba` (any matrix class with `%*%`).
-- Sufficient-statistics front ends: `lavaan` (`sample_cov`, `sample_mean`, `NACOV`), `dagitty::localTests(sample.cov =)`, `emmeans::qdrg()`.
+- Sufficient-statistics front ends: `lavaan` (`sample_cov`, `sample_mean`, `nacov`), `dagitty::localTests(sample.cov =)`, `emmeans::qdrg()`.
 - Approximate or subsampling designs: `quantreg::rq(method = "pfn")`, `robustbase` random-subset partitioning,
   `h2o` (distributed GLM, approximate quantiles).
 - Readers, writers, engines: `data.table::fread(skip =, nrows =)` and `fwrite(append = TRUE)`, `nanoparquet::append_parquet()`,

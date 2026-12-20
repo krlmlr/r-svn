@@ -239,7 +239,7 @@ c(converged = f2$converged, iterations = f2$iterations)
 
 # The factor levels of a new chunk are merged with the old ones unsorted,
 # with the levels that the new chunk lacks put first.
-# A chunk that lacks any level but the first thus changes the reference level,
+# A chunk that lacks a level coming after one it has thus reorders the levels,
 # while the cross-products are still added by position.
 # Here the second chunk lacks the middle level "b".
 # Expected: the coefficients of `lm()` on all rows, fb = 0.995 and fc = 3.011.
