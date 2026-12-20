@@ -31,22 +31,24 @@ The label covers four different things:
   Examples are `biglm::biglm()` with `update()`, `bigglm(data = function(reset))`, `speedglm::speedlm()` with `updateWithMoreData()`,
   `speedglm::shglm()`, and `write.table(append = TRUE, col.names = FALSE)`.
   `xgboost` external memory streams batches too, but caches every row on disk and keeps all labels in memory.
-  `mgcv::bam.update()` appends new rows by updating its QR factor, but keeps the full model frame and the basis of the first fit.
 - A summary instead of rows: the function accepts sufficient statistics or counts that the caller computes chunk by chunk.
   Examples are `princomp(covmat =)`, `factanal(covmat =)`, `lavaan` with `sample_cov`, the table-based tests,
   and `KernSmooth::locpoly(binned = TRUE)`.
 - Block processing: the input stays in memory and only intermediate matrices are built a block at a time.
   This saves memory but is not out-of-core.
   Examples are `mgcv::bam(chunk.size =)` and `predict.gam(block.size =)`.
+  `mgcv::bam.update()` (Gaussian identity-link fits only) appends new rows by updating its QR factor,
+  but it still holds every row, keeps the full model frame, and keeps the basis of the first fit.
 - Approximate, subsampling or column-wise designs, which appear in the CRAN list below.
-  Examples are `quantreg::rq(method = "pfn")` and `robustbase` subset partitioning, which still hold all rows in memory,
-  `h2o`, and `survey`'s database-backed designs, which load columns rather than row chunks.
+  `quantreg::rq(method = "pfn")` and `robustbase` subset partitioning are examples that still hold all rows in memory.
+  `h2o` distributes the data, and `survey`'s database-backed designs load columns rather than row chunks.
 
 The label does not mean correct under chunking.
 `biglm::biglm()` and `bigglm()` build the model frame of each chunk on its own.
 They silently mis-fit chunks whose factor levels differ but have the same count.
 They also silently mis-fit a formula with a data-dependent term such as `poly()`.
-With a different number of levels, at least two, they stop with "model matrices incompatible".
+When a chunk has a different number of levels, they stop with "model matrices incompatible";
+a chunk with a single level fails earlier, in `contrasts<-`.
 `speedglm::updateWithMoreData()` silently mis-fits a chunk that lacks a level coming after one it has,
 for example a chunk with "a" and "c" but not "b".
 Sections 7 (`biglm`) and 9 (`speedglm`) of `bugs.R` reproduce the silent mis-fits.
