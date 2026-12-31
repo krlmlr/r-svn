@@ -77,7 +77,7 @@ principal authors of the packages mentioned are
 @I{Thomas Lumley},
 @I{Saikat DebRoy},
 @I{Douglas Bates},
-@I{Duncan Murdoch} and 
+@I{Duncan Murdoch} and
 @I{Roger Bivand}
 
 @item @CRANpkg{gdata}:
@@ -208,7 +208,7 @@ on their computers for that purpose).  However, this is not always
 possible, and @ref{Importing from other statistical systems} discusses
 what facilities are available to access such files directly from @R{}.
 For Excel spreadsheets, the available methods are summarized in
-@ref{Reading Excel spreadsheets}.  
+@ref{Reading Excel spreadsheets}.
 @c For ODS spreadsheets from Open
 @c Office, see the Omegahat package@footnote{Currently not available from
 @c that repository but as a source package for download from
@@ -231,7 +231,7 @@ discussed in @ref{Network interfaces}.
 @c Keep this single-item menu to avoid a spurious warning about
 @c an unreferenced node when making info with Texinfo 6.8 and 7.0.
 @menu
-* Encodings::                   
+* Encodings::
 @end menu
 
 @node Encodings
@@ -280,7 +280,7 @@ editor to work out its encoding.
 
 Note that @code{utf8} is not a valid encoding name (@code{UTF-8} is),
 and @code{macintosh} is the most portable name for what is sometimes
-called `Mac Roman' encoding. 
+called `Mac Roman' encoding.
 
 
 @node Export to text files
@@ -470,7 +470,7 @@ graphical displays, mathematics and so on.
 although it does not require it.
 
 The @CRANpkg{XML} package provides general facilities for reading and
-writing @acronym{XML} documents within @R{}. 
+writing @acronym{XML} documents within @R{}.
 @c A description of the facilities of the @CRANpkg{XML} package is outside
 @c the scope of this document: see the package's Web page at
 @c @uref{http://www.omegahat.net/RSXML} for details and examples.
@@ -533,7 +533,7 @@ Normally looking at the file will determine the field separator to be
 used, but with white-space separated files there may be a choice between
 the default @code{sep = ""} which uses any white space (spaces, tabs or
 newlines) as a separator, @code{sep = " "} and @code{sep = "\t"}.  Note
-that the choice of separator affects the input of quoted strings.  
+that the choice of separator affects the input of quoted strings.
 
 If you have a tab-delimited file containing empty fields be sure to use
 @code{sep = "\t"}.
@@ -618,7 +618,7 @@ vectors to factors (only).  Using @code{colClasses} allows the desired
 class to be set for each column in the input: it will be faster and use
 less memory.
 
-Note that @code{colClasses} and @code{as.is} are specified @emph{per} 
+Note that @code{colClasses} and @code{as.is} are specified @emph{per}
 column, not @emph{per} variable, and so include the column of row names
 (if any).
 
@@ -720,7 +720,7 @@ If the options to @code{read.table} are specified incorrectly, the error
 message will usually be of the form
 
 @example
-Error in scan(file = file, what = what, sep = sep, : 
+Error in scan(file = file, what = what, sep = sep, :
         line 1 did not have 5 elements
 @end example
 
@@ -728,7 +728,7 @@ Error in scan(file = file, what = what, sep = sep, :
 or
 
 @example
-Error in read.table("files.dat", header = TRUE) : 
+Error in read.table("files.dat", header = TRUE) :
         more columns than column names
 @end example
 
@@ -773,11 +773,11 @@ using Fortran-style column specifications.
 @section Data Interchange Format (DIF)
 @cindex Data Interchange Format (DIF)
 
-An old format sometimes used for spreadsheet-like data is @abbr{DIF}, or Data Interchange 
-format.  
+An old format sometimes used for spreadsheet-like data is @abbr{DIF}, or Data Interchange
+format.
 
 @findex read.DIF
-Function @code{read.DIF} provides a simple way to read such files.  It takes 
+Function @code{read.DIF} provides a simple way to read such files.  It takes
 arguments similar to @code{read.table} for assigning types to each of the columns.
 
 On Windows, spreadsheet programs often store spreadsheet data copied to
@@ -834,7 +834,7 @@ A <- as.matrix(read.table("matrix.dat"))
 @end example
 
 @noindent
-took 10 seconds (and more memory), and 
+took 10 seconds (and more memory), and
 
 @example
 A <- as.matrix(read.table("matrix.dat", header = FALSE, nrows = 200,
@@ -849,7 +849,7 @@ efficiently (in particular, specifying @code{colClasses}) and 125 if
 used naively.
 
 
-Note that timings can depend on the type read and the data. 
+Note that timings can depend on the type read and the data.
 Consider reading a million distinct integers:
 @example
 writeLines(as.character((1+1e6):2e6), "ints.dat")
@@ -984,7 +984,7 @@ for the six largest departments in 1973 classified by admission and sex.
 > data(UCBAdmissions)
 > ftable(UCBAdmissions)
                 Dept   A   B   C   D   E   F
-Admit    Gender                             
+Admit    Gender
 Admitted Male        512 353 120 138  53  22
          Female       89  17 202 131  94  24
 Rejected Male        313 207 205 279 138 351
@@ -1018,7 +1018,7 @@ in the data, and create the contingency table from this using
 
 In this chapter we consider the problem of reading a binary data file
 written by another statistical system.  This is often best avoided, but
-may be unavoidable if the originating system is not available. 
+may be unavoidable if the originating system is not available.
 
 In all cases the facilities described were written for data files from
 specific versions of the other system (often in the early 2000s), and
@@ -1143,11 +1143,12 @@ and lists) ones.
 @section Why use a database?
 
 There are limitations on the types of data that @R{} handles well.
+
 Since all data being manipulated by @R{} are resident in memory, and
 several copies of the data can be created during execution of a
-function, @R{} is not well suited to extremely large data sets.  Data
-objects that are more than a (few) hundred megabytes in size can cause
-@R{} to run out of memory, particularly on a 32-bit operating system.
+function, @R{} is not always the best fit for very large data sets:
+once the working data approaches the available RAM, @R{} will start
+to struggle (more so on 32-bit builds, which are now rare).
 
 @R{} does not easily support concurrent access to data.  That is, if
 more than one user is accessing, and perhaps updating, the same data,
@@ -1188,9 +1189,10 @@ from a database for separate analysis.
 
 Increasingly OSes are themselves making use of @abbr{DBMS}s for these reasons,
 so it is nowadays likely that one will be already installed on your
-(non-Windows) OS.  @uref{https://en.wikipedia.org/wiki/Akonadi, Akonadi}
-is used by KDE4 to store personal information.  Several macOS
-applications, including Mail and Address Book, use SQLite.
+machine.  @uref{https://en.wikipedia.org/wiki/Akonadi, Akonadi}
+is used by KDE to store personal information.  Several macOS
+applications, including Mail and Address Book, use SQLite, as do
+many web browsers and mobile platforms.
 @c https://www.actualtech.com/sqlite_applications.php
 
 
@@ -1199,16 +1201,18 @@ applications, including Mail and Address Book, use SQLite.
 
 Traditionally there had been large (and expensive) commercial @abbr{RDBMS}s
 (@uref{https://www.ibm.com/products/informix, Informix};
-@uref{https://www.oracle.com, Oracle}; 
-@I{Sybase};
+@uref{https://www.oracle.com, Oracle};
+@I{Sybase}/SAP @acronym{ASE};
 @uref{https://www.ibm.com/products/db2, IBM's DB2};
 @uref{https://www.microsoft.com/sql-server/, Microsoft @acronym{SQL}
-Server} on Windows) and academic and small-system databases (such as
-MySQL@footnote{and forks, notably MariaDB.}, PostgreSQL, Microsoft
+Server}) and academic and small-system databases (such as
+MySQL@footnote{and forks, notably MariaDB.}, PostgreSQL, SQLite, Microsoft
 Access, @dots{}), the former marked out by much greater emphasis on data
-security features.  The line is blurring, with MySQL and PostgreSQL
-having more and more high-end features, and free `express' versions
-being made available for the commercial @abbr{DBMS}s.
+security features.  By now the line is essentially gone: PostgreSQL and
+MySQL/MariaDB rival the commercial products feature for feature, free
+`express' editions of the commercial @abbr{DBMS}s are widely available,
+and embedded engines such as @uref{https://www.sqlite.org/, SQLite} and
+@uref{https://duckdb.org/, DuckDB} need no installation at all.
 
 @cindex ODBC
 @cindex Open Database Connectivity
@@ -1219,11 +1223,12 @@ these data sources.  It originated on Windows (see
 @uref{https://learn.microsoft.com/en-us/sql/odbc/microsoft-open-database-connectivity-odbc})
 but is also implemented on Linux/Unix/macOS.
 
-All of the packages described later in this chapter provide clients to
+Most of the packages described later in this chapter provide clients to
 client/server databases.  The database can reside on the same machine or
-(more often) remotely.  There is an @acronym{ISO} standard (in fact
-several: @acronym{SQL}92 is @acronym{ISO}/@acronym{IEC}@tie{}9075, also known as
-@acronym{ANSI} X3.135-1992, and @acronym{SQL}99 is coming into use) for
+(more often) remotely; some packages instead embed the database directly
+into the @R{} process (notably @CRANpkg{RSQLite} and @CRANpkg{duckdb}).
+There is an @acronym{ISO} standard, @acronym{ISO}/@acronym{IEC}@tie{}9075,
+the current revision being @acronym{SQL}:2023, for
 an interface language called @acronym{SQL} (Structured Query Language,
 sometimes pronounced `sequel': see Bowman @emph{@I{et al.}@:} 1996 and Kline
 and Kline 2001) which these @abbr{DBMS}s support to varying degrees.
@@ -1337,7 +1342,13 @@ timezone}.  Other types widely implemented are @code{text} and
 @code{blob}, for large blocks of text and binary data, respectively.
 
 The more comprehensive of the @R{} interface packages hide the type
-conversion issues from the user.
+conversion issues from the user; modern @CRANpkg{DBI}-based packages
+map the common @R{} types (@code{integer}, @code{double},
+@code{character}, @code{logical}, @code{Date}, @code{POSIXct},
+@code{raw}) to matching @acronym{SQL} types where the @abbr{DBMS}
+provides them.  Many @abbr{DBMS}s now also offer richer types such as
+@code{json}, arrays and @code{uuid}; consult your @abbr{DBMS} documentation
+for the specifics.
 
 
 @node R interface packages
@@ -1348,17 +1359,25 @@ communicate with @abbr{DBMS}s.  They provide different levels of abstraction.
 Some provide means to copy whole data frames to and from databases.  All
 have functions to select data within the database via @acronym{SQL}
 queries, and to retrieve the result as a whole as a
-data frame or in pieces (usually as groups of rows).  
+data frame or in pieces (usually as groups of rows).
 
-All except @CRANpkg{RODBC} are tied to one @abbr{DBMS}, but there has been a
-proposal for a unified `front-end' package @CRANpkg{DBI}
-(@uref{https://developer.r-project.org/db/}) in conjunction with a
-`back-end', the most developed of which is @CRANpkg{RMySQL}.  Also on
-@acronym{CRAN} are the back-ends @CRANpkg{ROracle},
-@CRANpkg{RPostgreSQL} and @CRANpkg{RSQLite} (which works with the
-bundled @abbr{DBMS} @code{SQLite}, @uref{https://www.sqlite.org/index.html}) and
-@CRANpkg{RJDBC} (which uses Java and can connect to any @abbr{DBMS} that has a
-@abbr{JDBC} driver).
+Most are tied to one @abbr{DBMS} and build on the unified `front-end'
+package @CRANpkg{DBI} (@uref{https://dbi.r-dbi.org/}); individual
+@abbr{DBMS}s are reached through `back-end' packages that implement
+that interface.  The @uref{https://www.r-dbi.org/, R-DBI} project
+maintains the most widely used back-ends: @CRANpkg{RSQLite} for the
+bundled @abbr{DBMS} SQLite (@uref{https://www.sqlite.org/}),
+@CRANpkg{RMariaDB} and @CRANpkg{RMySQL} for MySQL
+(@uref{https://www.mysql.com/}) and its fork MariaDB
+(@uref{https://mariadb.org/}), @CRANpkg{RPostgres} and @CRANpkg{RPostgreSQL}
+for PostgreSQL (@uref{https://www.postgresql.org/}), and @CRANpkg{odbc}
+(@uref{https://odbc.r-dbi.org/}) for any @abbr{DBMS} reachable through
+an @abbr{ODBC} driver.  Oracle is supported by @CRANpkg{ROracle}.
+Any @abbr{DBMS} with a @abbr{JDBC} driver can be reached through
+@CRANpkg{RJDBC} (which uses Java).  The embedded analytical @abbr{DBMS} DuckDB
+(@uref{https://duckdb.org/}) is provided by @CRANpkg{duckdb}, which also
+implements @CRANpkg{DBI}.  @CRANpkg{RODBC} is not tied to one @abbr{DBMS}
+either, but uses its own (non-@CRANpkg{DBI}) interface.
 
 @c The BioConductor project has updated @pkg{RdbiPgSQL} (formerly on
 @c @acronym{CRAN} ca 2000), a first-generation interface to PostgreSQL.
@@ -1366,57 +1385,61 @@ bundled @abbr{DBMS} @code{SQLite}, @uref{https://www.sqlite.org/index.html}) and
 @pkg{PL/R} (@uref{https://github.com/postgres-plr/plr}) is a project to
 embed R into PostgreSQL.
 
-Package @CRANpkg{RMongo} provides an @R{} interface to a Java client for
+Package @CRANpkg{mongolite} provides an @R{} interface to
 `MongoDB' (@uref{https://en.wikipedia.org/wiki/MongoDB}) databases,
-which are queried using JavaScript rather than SQL.  Package
-@CRANpkg{mongolite} is another client using @pkg{mongodb}'s C driver.
+which are queried using JSON documents rather than SQL; it is
+based on @pkg{mongodb}'s C driver.
+
+Two helpers are worth knowing about even when they are not the main
+interface.  Package @CRANpkg{dbplyr}
+(@uref{https://dbplyr.tidyverse.org/}) is a @CRANpkg{dplyr} back-end that
+translates ordinary @R{} data-manipulation code into @acronym{SQL} and
+sends it to a @CRANpkg{DBI} connection, so that one can work with
+remote tables almost as if they were data frames.  Package
+@CRANpkg{pool} (@uref{https://rstudio.github.io/pool/}) maintains a
+pool of @CRANpkg{DBI} connections, useful for long-running interactive
+applications such as Shiny.
+
+For an up-to-date overview of @R{} packages for databases, see the
+@uref{https://CRAN.R-project.org/view=Databases, CRAN Task View on
+Databases} and the database section of Posit's solutions site
+(@uref{https://solutions.posit.co/connections/db/}).
 
 
 @node DBI
 @subsection Packages using DBI
-@cindex MySQL database system
+@cindex DBI
 
-Package @CRANpkg{RMySQL} on @acronym{CRAN} provides an interface to the
-MySQL database system (see @uref{https://www.mysql.com} and @I{Dubois},
-2000) or its fork @I{MariaDB} (see @uref{https://mariadb.org/}).  The
-description here applies to versions @code{0.5-0} and later: earlier
-versions had a substantially different interface.  The current version
-requires the @CRANpkg{DBI} package, and this description will apply with
-minor changes to all the other back-ends to @CRANpkg{DBI}.
+The @CRANpkg{DBI} interface is implemented by all the back-ends listed
+above (including the legacy @CRANpkg{RMySQL}, see @uref{https://www.mysql.com}
+and @I{Dubois}, 2000).  The description below applies with minor changes
+to all of them.  The example uses @CRANpkg{RSQLite}, which embeds the
+SQLite @abbr{DBMS} into @R{} so that no server is required.
 
-MySQL exists on Unix/Linux/macOS and Windows: there is a `Community
-Edition' released under GPL but commercial licenses are also available.
-MySQL was originally a `light and lean' database.  (It preserves the
-case of names where the operating file system is case-sensitive, so not
-on Windows.)
-
-
-@findex dbDriver
 @findex dbConnect
 @findex dbDisconnect
-The call @code{dbDriver("MySQL")} returns a database connection manager
-object, and then a call to @code{dbConnect} opens a database connection
+A call to @code{dbConnect} on a driver object opens a database connection
 which can subsequently be closed by a call to the generic function
-@code{dbDisconnect}.  Use @code{dbDriver("Oracle")},
-@code{dbDriver("PostgreSQL")} or @code{dbDriver("SQLite")} with those
-@abbr{DBMSs} and packages @CRANpkg{ROracle}, @CRANpkg{RPostgreSQL} or @CRANpkg{RSQLite}
-respectively.
+@code{dbDisconnect}.  The driver chosen determines the @abbr{DBMS}: e.g.@:
+@code{RSQLite::SQLite()}, @code{RMariaDB::MariaDB()},
+@code{RPostgres::Postgres()}, @code{ROracle::Oracle()},
+@code{odbc::odbc()} or @code{duckdb::duckdb()}.
 
 @findex dbSendQuery
 @findex dbClearResult
 @findex dbGetQuery
 @acronym{SQL} queries can be sent by either @code{dbSendQuery} or
-@code{dbGetQuery}.  @code{dbGetquery} sends the query and retrieves the
+@code{dbGetQuery}.  @code{dbGetQuery} sends the query and retrieves the
 results as a data frame.  @code{dbSendQuery} sends the query and returns
 an object of class inheriting from @code{"DBIResult"} which can be used
 to retrieve the results, and subsequently used in a call to
 @code{dbClearResult} to remove the result.
 
-@findex fetch
-Function @code{fetch} is used to retrieve some or all of the rows in the
-query result, as a list.  The function @code{dbHasCompleted} indicates if
+@findex dbFetch
+Function @code{dbFetch} is used to retrieve some or all of the rows in the
+query result.  The function @code{dbHasCompleted} indicates if
 all the rows have been fetched, and @code{dbGetRowCount} returns the
-number of rows in the result.
+number of rows fetched so far.
 
 @findex dbReadTable
 @findex dbWriteTable
@@ -1424,44 +1447,69 @@ number of rows in the result.
 @findex dbRemoveTable
 These are convenient interfaces to read/write/test/delete tables in the
 database.  @code{dbReadTable} and @code{dbWriteTable} copy to and from
-an @R{} data frame, mapping the row names of the data frame to the field
-@code{row_names} in the @code{MySQL} table.
+an @R{} data frame.
 
 @smallexample
-> library(RMySQL) # will load DBI as well
-## open a connection to a MySQL database
-> con <- dbConnect(dbDriver("MySQL"), dbname = "test")
-## list the tables in the database
-> dbListTables(con)
+> library(DBI)
+## open an in-memory SQLite database
+> con <- dbConnect(RSQLite::SQLite(), ":memory:")
 ## load a data frame into the database, deleting any existing copy
-> data(USArrests)
 > dbWriteTable(con, "arrests", USArrests, overwrite = TRUE)
-TRUE
+## list the tables in the database
 > dbListTables(con)
 [1] "arrests"
 ## get the whole table
 > dbReadTable(con, "arrests")
-               Murder Assault UrbanPop Rape
-Alabama          13.2     236       58 21.2
-Alaska           10.0     263       48 44.5
-Arizona           8.1     294       80 31.0
-Arkansas          8.8     190       50 19.5
+   Murder Assault UrbanPop Rape
+1    13.2     236       58 21.2
+2    10.0     263       48 44.5
+3     8.1     294       80 31.0
+4     8.8     190       50 19.5
 ...
-## Select from the loaded table
-> dbGetQuery(con, paste("select row_names, Murder from arrests",
-                        "where Rape > 30 order by Murder"))
-   row_names Murder
-1   Colorado    7.9
-2    Arizona    8.1
-3 California    9.0
-4     Alaska   10.0
-5 New Mexico   11.4
-6   Michigan   12.1
-7     Nevada   12.2
-8    Florida   15.4
+## select from the loaded table; use parameters rather than pasting
+## values into SQL strings
+> dbGetQuery(con,
++            "SELECT Murder FROM arrests WHERE Rape > ? ORDER BY Murder",
++            params = list(30))
+  Murder
+1    7.9
+2    8.1
+3    9.0
+4   10.0
+5   11.4
+6   12.1
+7   12.2
+8   15.4
 > dbRemoveTable(con, "arrests")
 > dbDisconnect(con)
 @end smallexample
+
+@cindex ADBC
+@cindex Arrow Database Connectivity
+@findex dbGetQueryArrow
+@findex dbWriteTableArrow
+Arrow Database Connectivity (@abbr{ADBC},
+@uref{https://arrow.apache.org/adbc/}) is a standard with a purpose
+similar to that of @abbr{ODBC}, but which exchanges data with the
+database in the columnar format of Apache Arrow, which suits analytical
+workloads.  Package @CRANpkg{adbcdrivermanager} provides a
+low-level interface to @abbr{ADBC} drivers, such as those in packages
+@CRANpkg{adbcsqlite} and @CRANpkg{adbcpostgresql}, and @CRANpkg{adbi} is a
+@CRANpkg{DBI} back-end which uses these drivers: a connection is opened by
+e.g.@: @code{dbConnect(adbi::adbi("adbcsqlite"), uri = ":memory:")}.
+@CRANpkg{DBI} itself has functions for Arrow data, currently described as
+experimental, which need package @CRANpkg{nanoarrow}.
+@code{dbGetQueryArrow} returns the result of a query as a stream of Arrow
+data, which @code{as.data.frame} converts to a data frame, and
+@code{dbWriteTableArrow} writes such a stream to a table.  They can be
+used with any back-end, by default @emph{via} data frames; @CRANpkg{adbi}
+and @CRANpkg{duckdb} return query results as Arrow data directly.
+
+The @CRANpkg{DBI} specification is documented in the package vignette
+(@uref{https://dbi.r-dbi.org/articles/spec.html}); see also
+@uref{https://dbplyr.tidyverse.org/} for a @CRANpkg{dplyr} interface that
+generates @acronym{SQL} from ordinary @R{} expressions on top of any
+@CRANpkg{DBI} connection.
 
 @node RODBC
 @subsection Package @pkg{RODBC}
@@ -1476,6 +1524,10 @@ and almost all database systems provide support for @abbr{ODBC}.  We
 have tested Microsoft SQL Server, Access, MySQL, PostgreSQL, Oracle and
 IBM DB2 on Windows and MySQL, MariaDB, Oracle, PostgreSQL and SQLite on
 Linux.
+
+For new code, package @CRANpkg{odbc} (@uref{https://odbc.r-dbi.org/})
+is a @CRANpkg{DBI}-compliant alternative that uses the same drivers
+but exposes the standard @CRANpkg{DBI} interface.
 
 @abbr{ODBC} is a client-server system, and we have happily connected to a @abbr{DBMS}
 running on a Unix server from a Windows client, and @emph{vice versa}.
@@ -1515,7 +1567,7 @@ returns a handle used for subsequent access to the database.  Printing a
 connection will provide some details of the @abbr{ODBC} connection, and calling
 @code{odbcGetInfo} will give details on the client and server.
 
- 
+
 @findex odbcClose
 @findex close
 A connection is closed by a call to @code{close} or @code{odbcClose},
@@ -1567,7 +1619,7 @@ Panel (`@I{Data Sources (ODBC)}' in the `Administrative Tools' section).
 ## list the tables in the database
 > sqlTables(channel)
   TABLE_QUALIFIER TABLE_OWNER TABLE_NAME TABLE_TYPE REMARKS
-1                              usarrests      TABLE        
+1                              usarrests      TABLE
 ## list it
 > sqlFetch(channel, "USArrests", rownames = "state")
                murder assault urbanpop rape
@@ -1617,125 +1669,6 @@ spreadsheet, we can read from a spreadsheet by
 Notice that the specification of the table is different from the name
 returned by @code{sqlTables}: @code{sqlFetch} is able to map the
 differences.
-
-
-
-@c @node RPgSQL
-@c @subsection Package RPgSQL
-@c @cindex PostgreSQL database system
-
-@c Package @pkg{RPgSQL} at @uref{http://rpgsql.sourceforge.net/} and in the
-@c @code{Devel} area on @acronym{CRAN} provides an interface to
-@c @uref{http://www.postgresql.org, PostgreSQL}.  Development appears to
-@c have ceased.
-
-@c PostgreSQL is described by its developers as `the most advanced open
-@c source database server' (Momjian, 2000).  It would appear to be buildable
-@c for most Unix-alike OSes and Windows (under Cygwin or U/Win).
-@c PostgreSQL has most of the features of the commercial RDBMSs.
-
-@c @findex db.connect
-@c @findex db.read.table
-@c @findex db.write.table
-@c To make use of @pkg{RPgSQL}, first open a connection to a database using
-@c @code{db.connect}.  (Currently only one connection can be open at a
-@c time.)  Once a connection is open an @R{} data frame can be copied to a
-@c PostgreSQL table by @code{db.write.table}, whereas @code{db.read.table}
-@c copies a PostgreSQL table to an @R{} data frame.
-
-@c @findex bind.db.proxy
-@c @cindex proxy data frame
-@c @pkg{RPgSQL} has the interesting concept of a @emph{proxy data frame}.
-@c A data frame proxy is an @R{} object that inherits from the
-@c @code{"data.frame"} class, but contains no data.  All accesses to the
-@c proxy data frame generate the appropriate @acronym{SQL} query and
-@c retrieve the resulting data from the database.  A proxy data frame is
-@c set up by a call to @code{bind.db.proxy}.  To remove the proxy, just
-@c remove the object which @code{bind.db.proxy} created.
-
-@c @findex db.execute
-@c @findex db.result.columns
-@c @findex db.result.rows
-@c @findex db.read.column
-@c @findex db.fetch.result
-@c @findex db.clear.result
-@c @findex db.result.get.value
-@c A finer level of control is available via sending @acronym{SQL} queries
-@c to the PostgreSQL server via @code{db.execute}.  This leaves a result in
-@c PostgreSQL's result cache, unless flushed by @code{clear = TRUE} (the
-@c default).  Once a result is in the cache, @code{db.fetch.result} can be
-@c used to fetch the whole result as a data frame.  Functions such as
-@c @code{db.result.columns} and @code{db.result.rows} will report the
-@c number of columns and rows in the cached table, and
-@c @code{db.read.column} will fetch a single column (as a vector).  An
-@c individual cell in the result can be read by @code{db.result.get.value}.
-@c @code{db.clear.result} will clear the result cache.
-
-@c @findex sql.insert
-@c @findex sql.select
-@c One disadvantage is that PostgreSQL maps all table and column names to
-@c lower case, so for maximal flexibility, only use lower case in @R{}
-@c names.  Functions @code{sql.insert} and @code{sql.select} provide
-@c convenience wrappers for the INSERT and SELECT queries.
-
-@c We can explore these functions in a simple example.  The database
-@c @file{testdb} had already been set up, and as PostgreSQL was running on
-@c a standalone machine no further authentication was required to connect.
-
-@c @smallexample
-@c > library(RPgSQL)
-@c > db.connect(dbname="testdb")   # add authentication as needed
-@c Connected to database "testdb" on ""
-@c > data(USArrests)
-@c > usarrests <- USArrests
-@c > names(usarrests) <- tolower(names(USArrests))
-@c > db.write.table(USArrests, write.row.names = TRUE)
-@c > db.write.table(usarrests, write.row.names = TRUE)
-@c > rm(USArrests, usarrests)
-@c ## db.ls lists tables in the database.
-@c > db.ls()
-@c [1] "USArrests"  "usarrests"
-@c > db.read.table("USArrests")
-@c                Murder Assault UrbanPop Rape
-@c Alabama          13.2     236       58 21.2
-@c Alaska           10.0     263       48 44.5
-@c    ...
-@c ## set up a proxy data frame.  Remember USArrests has been removed
-@c > bind.db.proxy("USArrests")
-@c ## USArrests is now a proxy, so all accesses are to the database
-@c > USArrests[, "Rape"]
-@c    Rape
-@c 1  21.2
-@c 2  44.5
-@c    ...
-@c > rm(USArrests) # remove proxy
-@c > db.execute("SELECT rpgsql_row_names, murder FROM usarrests",
-@c              "WHERE rape > 30 ORDER BY murder", clear=FALSE)
-@c > db.fetch.result()
-@c            murder
-@c Colorado      7.9
-@c Arizona       8.1
-@c California    9.0
-@c Alaska       10.0
-@c New Mexico   11.4
-@c Michigan     12.1
-@c Nevada       12.2
-@c Florida      15.4
-@c > db.rm("USArrests", "usarrests") # use ask=FALSE to skip confirmation
-@c Destroy table USArrests? y
-@c Destroy table usarrests? y
-@c > db.ls()
-@c character(0)
-@c > db.disconnect()
-@c @end smallexample
-
-@c @noindent
-@c Notice how the row names are mapped if @code{write.row.names = TRUE} to
-@c a field @code{rpgsql_row_names} in the database table and transparently
-@c restored provided we preserve that field in the query.
-
-@c @pkg{RPgSQL} provides means to extend its mapping between @R{} classes
-@c within a data frame and PostgreSQL types.
 
 
 
@@ -1959,7 +1892,7 @@ read from, and both client and server sockets can be used.
 @findex write.table
 @findex sink
 We have described functions @code{cat}, @code{write}, @code{write.table}
-and @code{sink} as writing to a file, possibly appending to a file if 
+and @code{sink} as writing to a file, possibly appending to a file if
 argument @code{append = TRUE}, and this is what they did prior to @R{}
 version 1.2.0.
 
@@ -1981,7 +1914,7 @@ Some simple examples are
 
 @example
 zz <- file("ex.data", "w")  # open an output file connection
-cat("TITLE extra line", "2 3 5 7", "", "11 13 17", 
+cat("TITLE extra line", "2 3 5 7", "", "11 13 17",
     file = zz, sep = "\n")
 cat("One more line\n", file = zz)
 close(zz)
@@ -2049,7 +1982,7 @@ For convenience, if the @code{file} argument specifies a FTP, HTTP or
 @c Keep this single-item menu to avoid a spurious warning about
 @c an unreferenced node when making info with Texinfo 6.8 and 7.0.
 @menu
-* Pushback::                    
+* Pushback::
 @end menu
 
 @node Pushback
@@ -2083,7 +2016,7 @@ Read 4 items
 > pushBack(c("aa", "bb"), zz)
 > scan(zz, "", 4)
 Read 4 items
-[1] "aa" "bb" "G"  "H" 
+[1] "aa" "bb" "G"  "H"
 > close(zz)
 @end example
 
@@ -2128,8 +2061,8 @@ reading, and mode @code{"wb"} or @code{"ab"} (where appropriate) for
 writing.  The functions have arguments
 
 @example
-readBin(con, what, n = 1, size = NA, endian = .Platform$endian) 
-writeBin(object, con, size = NA, endian = .Platform$endian) 
+readBin(con, what, n = 1, size = NA, endian = .Platform$endian)
+writeBin(object, con, size = NA, endian = .Platform$endian)
 @end example
 
 In each case @code{con} is a connection which will be opened if
@@ -2181,7 +2114,7 @@ of bytes terminated by a zero byte.  Functions @code{readChar} and
 @c Keep this single-item menu to avoid a spurious warning about
 @c an unreferenced node when making info with Texinfo 6.8 and 7.0.
 @menu
-* Special values::              
+* Special values::
 @end menu
 
 @node Special values
@@ -2341,7 +2274,7 @@ spreadsheets, using an included C library.
 @noindent
 @I{R.@: A.@: Becker}, @I{J.@: M.@: Chambers} and @I{A.@: R.@: Wilks} (1988),
 @emph{The New S Language.  A Programming Environment for Data Analysis
-and Graphics.}  
+and Graphics.}
 @I{Wadsworth & Brooks/Cole}.
 
 @noindent
@@ -2360,20 +2293,9 @@ Addison-Wesley.
 New Riders.
 
 @noindent
-@I{M.@: Henning} and @I{S.@: Vinoski} (1999),
-@emph{Advanced @I{CORBA} Programming with C++.}
-Addison-Wesley.
-
-@noindent
 @I{K.@: Kline} and @I{D.@: Kline} (2001),
-@emph{SQL in a Nutshell.} 
+@emph{SQL in a Nutshell.}
 @I{O'Reilly}.
-
-@noindent
-@I{B.@: Momjian} (2000),
-@emph{PostgreSQL: Introduction and Concepts.}
-Addison-Wesley.
-Also available at @uref{https://momjian.us/main/writings/pgsql/aw_pgsql_book/}.
 
 @noindent
 @I{B.@: D.@: Ripley} (2001),
@@ -2385,11 +2307,6 @@ Connections.
 @I{T.@: M.@: Therneau} and @I{P.@: M.@: Grambsch} (2000),
 @emph{Modeling Survival Data.  Extending the Cox Model.}
 @I{Springer-Verlag}.
-
-@noindent
-@I{E.@: J.@: Yarger}, @I{G.@: Reese} and @I{T.@ King} (1999),
-@emph{@I{MySQL & mSQL}}.
-@I{O'Reilly}.
 
 
 @node Function and variable index
